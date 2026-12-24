@@ -106,25 +106,40 @@ export function mount(root) {
     const denom = $("sendDenom").value;
     const units = toUnits($("sendAmt").value, token(denom).decimals);
     if (units <= 0n) throw new Error("Enter an amount above zero.");
-    // ZBR and USDC go through payments, which carry a fee and a receipt. Other tokens move directly.
-    const split = NATIVE[denom] ? computeMultiDenomFeeRouting(units, denom, feeParams) : null;
+    // Standard transfers are 0% protocol fee (x/bank MsgSend). Commercial settlement
+    // (x/settlement MsgSettle, 0.5% fee with on-chain receipt) is strictly opt-in.
+    const commercial = Boolean(NATIVE[denom] && $("sendCommercial")?.checked);
+    const split = commercial ? computeMultiDenomFeeRouting(units, denom, feeParams) : null;
     return { denom, units, split };
   }
 
   function paintSend() {
     const denom = $("sendDenom").value || "uusdc";
+    const wrap = $("sendCommercialWrap");
+    const chk = $("sendCommercial");
+    if (wrap && chk) {
+      const allowed = Boolean(NATIVE[denom]);
+      wrap.hidden = !allowed;
+      if (!allowed) chk.checked = false;
+    }
     let hint = account.address ? `You have ${about(balances.get(denom) ?? 0n, denom)}.` : "";
     let split = null;
     try {
       const q = sendQuote();
       split = q.split;
-      if (split) hint = `They get ${money(split.netRecipient, denom)}. The fee is ${money(split.fee, denom)}.`;
+      if (split) {
+        hint = `Commercial settlement: they get ${money(split.netRecipient, denom)}. Fee is ${money(split.fee, denom)}.`;
+      } else {
+        hint = `Direct transfer: 0% protocol fee (network gas only).`;
+      }
       if (account.address && q.units > (balances.get(denom) ?? 0n)) hint = `You only have ${money(balances.get(denom) ?? 0n, denom)}.`;
     } catch { /* Nothing useful typed yet. */ }
     $("sendHint").textContent = hint;
     const pct = (feeParams.settlement_fee_bps / 100).toString();
     $("feeSplit").replaceChildren(
-      h("p", null, `Payments in ZBR and USDC cost ${pct}%, taken from the amount you send. Other tokens are free to send.`),
+      split
+        ? h("p", null, `Commercial settlement (${pct}%) is split as follows:`)
+        : h("p", null, `Standard transfers have 0% protocol fee (network gas only). Check “Commercial settlement receipt” above if you need an on-chain merchant/agent receipt or escrow (${pct}% fee).`),
       split && facts([
         ["People who secure the network", money(split.staker, denom)],
         ["Zabra’s shared fund", money(split.treasury, denom)],
@@ -157,8 +172,8 @@ export function mount(root) {
         lines: [
           ["To", to.label],
           to.label !== to.address && ["Address", to.address],
-          split && ["They get", money(split.netRecipient, denom)],
-          split && ["Fee", money(split.fee, denom)],
+          split ? ["They get", money(split.netRecipient, denom)] : ["Protocol fee", "0% (direct transfer)"],
+          split && ["Commercial settlement fee", money(split.fee, denom)],
         ].filter(Boolean),
         note: "Payments can’t be reversed.",
         action: "Send",
@@ -178,6 +193,7 @@ export function mount(root) {
   });
   $("sendAmt").addEventListener("input", paintSend);
   $("sendDenom").addEventListener("change", paintSend);
+  $("sendCommercial")?.addEventListener("change", paintSend);
 
   /* ----- Private ----- */
 

@@ -82,11 +82,15 @@
             <label for="sendTo">To</label>
             <input id="sendTo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@username or address" />
           </div>
+          <label id="sendCommercialWrap" style="display:flex;align-items:flex-start;gap:10px;font-size:0.9rem;line-height:1.4;cursor:pointer;">
+            <input id="sendCommercial" type="checkbox" style="margin-top:3px;width:auto;" />
+            <span>Commercial settlement receipt (0.5% fee — optional; standard sends are 0%)</span>
+          </label>
           <button class="btn go" type="submit" id="btnSend">Send</button>
         </form>
         <div id="sendOut" aria-live="polite"></div>
         <details class="more">
-          <summary>Where the fee goes</summary>
+          <summary>Transfer &amp; settlement fees</summary>
           <div class="more-body" id="feeSplit"></div>
         </details>
       </div>
