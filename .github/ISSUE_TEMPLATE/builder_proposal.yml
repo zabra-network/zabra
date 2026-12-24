@@ -1,0 +1,50 @@
+name: Builder proposal
+description: Propose something you want to build on Zabra, with support from the Zabra Foundation.
+title: "[Proposal]: "
+labels: ["proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is public. Leave out anything confidential and tick the box at the end if you want a private conversation.
+        Requests are listed at https://zabra.com/requests.html. You can also propose something that is not on the list.
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want to build?
+      description: Name the request it answers, if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who are you?
+      description: The team, and something you have built before. Links are enough.
+    validations:
+      required: true
+  - type: textarea
+    id: help
+    attributes:
+      label: What do you need from the Foundation?
+      description: Funding, engineering time, verification, introductions, or something else.
+    validations:
+      required: true
+  - type: textarea
+    id: first
+    attributes:
+      label: What would your first milestone be?
+    validations:
+      required: false
+  - type: textarea
+    id: interests
+    attributes:
+      label: Does anyone at Zabra Labs or the Foundation have a stake in this?
+      description: Investment, employment, tokens, or family. Write "none" if there is none that you know of.
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private conversation
+      options:
+        - label: Some of this is confidential. Please contact me privately.
