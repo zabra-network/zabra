@@ -21,6 +21,7 @@ const onDevnetApp = host.endsWith(".devnet.zabra.com") && !host.startsWith("play
 const DEFAULTS = {
   rest: onDevnetApp ? "https://api.devnet.zabra.com" : "/rest",
   faucet: onDevnetApp ? "https://faucet.devnet.zabra.com" : "/faucet",
+  relay: onDevnetApp ? "https://relay.devnet.zabra.com" : "/relay",
   chainId: "", // Empty means: ask the network.
   swapContract: "",
   collectionCode: "1",
@@ -41,7 +42,7 @@ async function loadSettings() {
 
 /* ---------- Network ---------- */
 
-export const network = { online: null, height: 0, chainId: "", faucet: false };
+export const network = { online: null, height: 0, chainId: "", faucet: false, relayer: false, relayerAddress: "" };
 export const account = { address: "", kind: "", embedded: null, provider: null, kemPublicKeyHex: "" };
 export const balances = new Map();
 const listeners = new Set();
@@ -115,6 +116,19 @@ async function checkFaucet() {
     const res = await fetch(`${settings.faucet.replace(/\/$/, "")}/health`);
     network.faucet = res.ok && (await res.json()).ok === true;
   } catch { network.faucet = false; }
+  announce();
+}
+
+async function checkRelayer() {
+  try {
+    const res = await fetch(`${settings.relay.replace(/\/$/, "")}/health`);
+    const data = res.ok ? await res.json() : null;
+    network.relayer = Boolean(data?.ok);
+    network.relayerAddress = data?.relayerAddress ?? "";
+  } catch {
+    network.relayer = false;
+    network.relayerAddress = "";
+  }
   announce();
 }
 
@@ -612,6 +626,7 @@ async function connect() {
   await Promise.all([refresh(), refreshTokens()]);
   announce();
   void checkFaucet();
+  void checkRelayer();
 }
 
 document.getElementById("accountBtn").addEventListener("click", () => void openAccount());
@@ -626,4 +641,5 @@ void (async () => {
   await connect();
   setInterval(() => { if (!document.hidden) void refresh(); }, 6000);
   setInterval(() => { if (!document.hidden) void checkFaucet(); }, 60_000);
+  setInterval(() => { if (!document.hidden) void checkRelayer(); }, 60_000);
 })();

@@ -39,6 +39,16 @@ COOLDOWN_SEC=300
 EOF
 chmod 600 "${DEVNET_DIR}/faucet.env"
 
+# Generate dedicated ML-DSA-65 confidential relayer seed & address
+RELAYER_SEED_HEX="$(python3 -c "import secrets; print(secrets.token_hex(32))")"
+RELAYER_ADDR="$(ZABRA_RELAYER_SEED_HEX="${RELAYER_SEED_HEX}" node --experimental-strip-types "${ROOT_DIR}/scripts/zabra_relayer.ts" --print-address)"
+cat > "${DEVNET_DIR}/relayer.env" <<EOF
+ZABRA_CHAIN_ID=${CHAIN_ID}
+ZABRA_RELAYER_SEED_HEX=${RELAYER_SEED_HEX}
+ZABRA_RELAYER_ADDRESS=${RELAYER_ADDR}
+EOF
+chmod 600 "${DEVNET_DIR}/relayer.env"
+
 # Initialize validators val0..val3 + dedicated rpc-sentry
 for i in $(seq 0 $((NUM_VALS - 1))); do
   HOME_DIR="${DEVNET_DIR}/val${i}"
@@ -102,6 +112,7 @@ for i in $(seq 0 $((NUM_VALS - 1))); do
   "${BINARY}" genesis add-genesis-account "${ADDR}" 1000000000000uzbr,100000000000uusdc --home "${DEVNET_DIR}/val0"
 done
 "${BINARY}" genesis add-genesis-account "${FAUCET_ADDR}" 10000000000000uzbr,10000000000000uusdc --home "${DEVNET_DIR}/val0"
+"${BINARY}" genesis add-genesis-account "${RELAYER_ADDR}" 1000000000000uzbr --home "${DEVNET_DIR}/val0"
 
 for i in $(seq 1 $((NUM_VALS - 1))); do
   cp "${GENESIS0}" "${DEVNET_DIR}/val${i}/config/genesis.json"

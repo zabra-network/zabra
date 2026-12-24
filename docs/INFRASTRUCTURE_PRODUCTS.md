@@ -39,8 +39,10 @@ Public block, transaction, address, and KYA identity explorer paired with **live
   - Verified project metadata / trust badges & API indexing tier (Etherscan model).
   - Institutional compliance reporting packs (scheduled PDF/CSV exports of ML-KEM-768 disclosed receipts & Turnstile attestations).
 
-### 3. Zabra Wallet & Gas Paymaster (`wallet.zabra.com`)
-Isolated-origin Passkey-protected post-quantum signer (`web/wallet.html` + `sdk/src/walletConnect.ts`) paired with a managed **`x/feegrant` Gas Sponsorship API**.
+### 3. Zabra Wallet, Confidential Relayer & Gas Paymaster (`wallet.zabra.com` / `relay.zabra.com`)
+Isolated-origin Passkey-protected post-quantum signer (`web/wallet.html` + `sdk/src/walletConnect.ts`) paired with:
+- **Confidential Relayer (`scripts/zabra_relayer.ts`):** Pre-verifies ZK-STARK proofs locally and broadcasts `MsgConfidentialTransfer` / `MsgUnshield` using the relayer's own gas-payer key so user submitter addresses stay off-chain.
+- **Managed `x/feegrant` Gas Sponsorship API:** Apps pre-fund USDC/ZBR, Zabra sponsors user gas cleanly with abuse protection + optional licensed USD on/off-ramp widget referrals.
 
 - **Why apps pay:** Consumer and AI-agent apps want zero-friction onboarding without forcing every user to buy `ZBR` before their first `uusdc` settlement.
 - **How the Paymaster works:**

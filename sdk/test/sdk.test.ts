@@ -8,9 +8,11 @@ import {
   computeMultiDenomFeeRouting,
   createIsolatedWalletHost,
   decodeBech32,
+  decodePrivateAddress,
   DEFAULT_SETTLEMENT_PARAMS,
   decryptMasterSeed,
   deriveZabraAddress,
+  encodePrivateAddress,
   encryptMasterSeed,
   generateKemKeyPair,
   generateSigningKeyPair,
@@ -688,4 +690,16 @@ test("x/tokenfactory and CosmWasm encoders sort funds and sign cleanly", async (
   const idxUsdc = text.indexOf("uusdc");
   const idxUzbr = text.indexOf("uzbr");
   assert.ok(idxUsdc !== -1 && idxUzbr !== -1 && idxUsdc < idxUzbr, "CosmWasm funds must be sorted lexicographically");
+});
+
+test("encodePrivateAddress / decodePrivateAddress roundtrip and validation", () => {
+  const pkHash = "ab".repeat(32);
+  const kem = generateKemKeyPair();
+  const code = encodePrivateAddress(pkHash, kem.publicKey);
+  assert.ok(code.startsWith("zpriv:"));
+  const decoded = decodePrivateAddress(code);
+  assert.equal(decoded.ownerPkHashHex, pkHash);
+  assert.deepEqual(decoded.kemPublicKey, kem.publicKey);
+  assert.throws(() => decodePrivateAddress("zabra1abc"), /zpriv:/);
+  assert.throws(() => decodePrivateAddress(`zpriv:${"aa".repeat(10)}:${bytesToHex(kem.publicKey)}`), /64-hex/);
 });

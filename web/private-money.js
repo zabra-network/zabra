@@ -7,14 +7,17 @@
  */
 import {
   bytesToHex,
+  encodePrivateAddress,
   msgConfidentialTransfer,
   msgShield,
   msgUnshield,
   openNoteMemo,
   sealNoteMemo,
+  submitRelayedConfidentialTransfer,
+  submitRelayedUnshield,
   ZabraStarkWasm,
 } from "/sdk/dist/index.js";
-import { account, client, log, rest, submit } from "./app-shell.js";
+import { account, client, log, network, rest, settings, submit } from "./app-shell.js";
 
 const DENOMS = ["uusdc", "uzbr"];
 const NONCE_HEX = 24;
@@ -39,10 +42,19 @@ function randomBlinding() {
   return bytesToHex(b);
 }
 
-async function sealFor(keyring, denom, amount, blinding) {
+async function sealFor(kemPubKey, denom, amount, blinding) {
   const body = new TextEncoder().encode(JSON.stringify({ v: 1, denom, amount, blinding }));
-  const memo = await sealNoteMemo(body, keyring.kemPublicKey);
+  const memo = await sealNoteMemo(body, kemPubKey);
   return { memoHex: memo.nonceHex + memo.encryptedMemoHex, keyHex: memo.wrappedKeyHex };
+}
+
+/** Portable `zpriv:...` code so anyone can pay this account privately. */
+export async function getPrivateReceiveCode() {
+  const keyring = account.embedded?.keyring;
+  if (!keyring) throw new Error("Unlock your account first to get a private receive code.");
+  const stark = await loadProver();
+  const ownerPk = stark.deriveOwnerPkHash(keyring.starkSkHex);
+  return encodePrivateAddress(ownerPk, keyring.kemPublicKey);
 }
 
 async function openNote(stark, keyring, ownerPk, denom, leaf) {
@@ -133,7 +145,7 @@ export async function makePrivate(denom, units) {
   if (!Number.isSafeInteger(amount)) throw new Error("That amount is too large to make private at once.");
   const stark = await loadProver();
   const blinding = randomBlinding();
-  const memo = await sealFor(keyring, denom, amount, blinding);
+  const memo = await sealFor(keyring.kemPublicKey, denom, amount, blinding);
   return submit([msgShield({
     sender: account.address,
     amountUzbr: amount,
@@ -145,16 +157,78 @@ export async function makePrivate(denom, units) {
   })], 700_000n);
 }
 
-/** Releases the whole amount. Change from a part-release would have nowhere to keep its memo. */
+/** Releases the whole amount. Uses the confidential relayer when online so your address stays off-chain. */
 export async function makePublic(note) {
   const proof = await prove(account.embedded.keyring, note, [empty(), empty()], note.amount);
-  return submit([msgUnshield({
-    sender: account.address,
-    recipient: account.address,
-    amountUzbr: note.amount,
+  const fields = { recipient: account.address, amountUzbr: note.amount, ...proofFields(proof), denom: note.denom };
+  if (network.relayer) {
+    return submitRelayedUnshield(settings.relay, fields);
+  }
+  return submit([msgUnshield({ sender: account.address, ...fields })], 2_500_000n);
+}
+
+/**
+ * Pays another account directly from your private balance (note-to-note) without
+ * crossing the public Turnstile. When the relayer is online, the relayer pays gas
+ * so your own address never appears anywhere on-chain.
+ */
+export async function sendPrivately(denom, units, recipientPkHashHex, recipientKemPubKey, availableNotes) {
+  const keyring = account.embedded?.keyring;
+  if (!keyring) throw new Error("Unlock your account on this page to send privately.");
+  const amt = Number(units);
+  if (!Number.isSafeInteger(amt) || amt <= 0) throw new Error("Enter a valid private payment amount.");
+  const candidates = (availableNotes ?? [])
+    .filter((n) => n.denom === denom && n.amount >= amt)
+    .sort((a, b) => a.amount - b.amount);
+  const note = candidates[0];
+  if (!note) {
+    throw new Error("No single private note is large enough. Shield enough funds or combine notes first.");
+  }
+  const change = note.amount - amt;
+  const out1 = { amount: amt, blinding: randomBlinding() };
+  const out2 = { amount: change, blinding: randomBlinding() };
+  const stark = await loadProver();
+  const selfPk = stark.deriveOwnerPkHash(keyring.starkSkHex);
+  const path = await client().getConfidentialMerklePath(note.leaf, denom);
+
+  const [m1, m2] = await Promise.all([
+    sealFor(recipientKemPubKey, denom, out1.amount, out1.blinding),
+    change > 0 ? sealFor(keyring.kemPublicKey, denom, out2.amount, out2.blinding) : Promise.resolve({ memoHex: "", keyHex: "" }),
+  ]);
+
+  const t0 = performance.now();
+  const proof = stark.proveTransfer({
+    sk_hex: keyring.starkSkHex,
+    amount_in: note.amount,
+    blinding_in_hex: note.blinding,
+    merkle_path: path.siblingsHex,
+    leaf_index: note.leaf,
+    amount_out1: out1.amount,
+    blinding_out1_hex: out1.blinding,
+    recipient1_pk_hash_hex: recipientPkHashHex,
+    amount_out2: out2.amount,
+    blinding_out2_hex: out2.blinding,
+    recipient2_pk_hash_hex: selfPk,
+    public_unshield: 0,
+    denom,
+  });
+  const ms = Math.round(performance.now() - t0);
+  const payload = {
     ...proofFields(proof),
-    denom: note.denom,
-  })], 2_500_000n);
+    encryptedMemo1Hex: m1.memoHex,
+    wrappedKey1Hex: m1.keyHex,
+    encryptedMemo2Hex: m2.memoHex,
+    wrappedKey2Hex: m2.keyHex,
+    denom,
+  };
+  if (network.relayer) {
+    const res = await submitRelayedConfidentialTransfer(settings.relay, payload);
+    log(`Relayed private payment in ${ms} ms (sender hidden on-chain)`, "ok");
+    return { res, relayed: true, ms, bytes: proof.proof_bytes };
+  }
+  const res = await submit([msgConfidentialTransfer({ sender: account.address, ...payload })], 2_500_000n);
+  log(`Direct private payment in ${ms} ms (no relayer connected)`, "ok");
+  return { res, relayed: false, ms, bytes: proof.proof_bytes };
 }
 
 /** Splits one private amount into two, still private and still yours. Nothing about it is public. */
@@ -162,7 +236,7 @@ export async function splitPrivately(note) {
   const keyring = account.embedded.keyring;
   const first = Math.floor(note.amount * 0.6);
   const outs = [first, note.amount - first].map((amount) => ({ amount, blinding: randomBlinding() }));
-  const [m1, m2] = await Promise.all(outs.map((o) => sealFor(keyring, note.denom, o.amount, o.blinding)));
+  const [m1, m2] = await Promise.all(outs.map((o) => sealFor(keyring.kemPublicKey, note.denom, o.amount, o.blinding)));
   const t0 = performance.now();
   const proof = await prove(keyring, note, outs, 0);
   const ms = Math.round(performance.now() - t0);

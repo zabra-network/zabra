@@ -26,6 +26,7 @@ const port = Number.parseInt(getArg("--port", process.env.PORT ?? "4600"), 10);
 const host = getArg("--host", process.env.HOST ?? "127.0.0.1");
 const restTarget = getArg("--rest", process.env.ZABRA_REST ?? "http://127.0.0.1:1317").replace(/\/$/, "");
 const faucetTarget = getArg("--faucet", process.env.ZABRA_FAUCET ?? "http://127.0.0.1:4500").replace(/\/$/, "");
+const relayTarget = getArg("--relay", process.env.ZABRA_RELAY ?? "http://127.0.0.1:4800").replace(/\/$/, "");
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -98,7 +99,7 @@ function resolveStatic(urlPath: string): string | null {
 
 const server = http.createServer((req, res) => {
   const url = req.url ?? "/";
-  if (req.method === "OPTIONS" && (url.startsWith("/rest/") || url.startsWith("/faucet/"))) {
+  if (req.method === "OPTIONS" && (url.startsWith("/rest/") || url.startsWith("/faucet/") || url.startsWith("/relay/"))) {
     res.writeHead(204, {
       "access-control-allow-origin": "*",
       "access-control-allow-methods": "GET, POST, OPTIONS",
@@ -114,6 +115,10 @@ const server = http.createServer((req, res) => {
   }
   if (url.startsWith("/faucet/")) {
     proxyRequest(req, res, faucetTarget, url.slice("/faucet".length));
+    return;
+  }
+  if (url.startsWith("/relay/")) {
+    proxyRequest(req, res, relayTarget, url.slice("/relay".length));
     return;
   }
 
@@ -147,6 +152,7 @@ server.listen(port, host, () => {
       url: `http://${host}:${port}/playground.html`,
       restProxy: `${restTarget} -> /rest/*`,
       faucetProxy: `${faucetTarget} -> /faucet/*`,
+      relayProxy: `${relayTarget} -> /relay/*`,
     })
   );
 });
