@@ -12,7 +12,8 @@ Designed so no insider bloc can capture consensus or dump early supply on valida
 
 | Allocation Bucket | Share | Amount (ZBR) | Lock / Vesting Schedule | Consensus / Governance Notes |
 | :--- | :---: | ---: | :--- | :--- |
-| **Ecosystem & Builder Grants** | 35% | 350,000,000 | 5% unlocked at genesis; 95% released over 60 months via milestone grants | Funds verifiable Rust Programs, AI agent frameworks, SDK integrations & anchor apps |
+| **Verified Activity Builder Pool** | 25% | 250,000,000 | 60-month (5-year) multi-year epoch release window; unused epoch budget rolls forward; redemption subject to review ceiling & vesting | Rewards builders driving real fee-generating settlement, AMM, and verified program volume (`builder_id` attribution) |
+| **Direct Ecosystem, Audits & Security Grants** | 10% | 100,000,000 | 5% unlocked at genesis; 95% released over 60 months via milestone grants | Funds Lean 4 verification audits, SDKs, wallet/relayer infra & anchor integrations |
 | **Foundation / Protocol Treasury** | 20% | 200,000,000 | Multi-sig / `x/gov` controlled; 48-month programmatic release | Covers audits, Lean 4 verifications, core maintenance & initial validator delegation |
 | **Community & Early Network Incentives** | 15% | 150,000,000 | Distributed across testnets, early builders, and verified network usage | Encourages broad wallet and staking participation |
 | **Core Contributors** | 15% | 150,000,000 | **12-month cliff**, then 36-month linear vesting | Long-term alignment through Phase 2 PQ-STARK launch |
@@ -27,6 +28,32 @@ A planned public/community token sale ahead of or at Mainnet TGE will be sourced
 
 - **Hard Anti-Capture Rule:** Combined Insider (Core Contributors) + Strategic + Public Sale allocations remain structured so no single bloc holds blocking or takeover voting power.
 - **Deferred Pre-Mainnet Details:** Exact tranche size, distribution mechanism (e.g. fixed-price community sale or Dutch/batch auction), vesting/lockup schedule, jurisdictional eligibility, and proceeds allocation (audits, `ZBR / USDC` protocol-owned liquidity, Foundation runway) will be finalized alongside the pre-mainnet legal structure and published prior to TGE.
+
+### 1.2 Verified Activity Builder Rewards & Redemption Review Process
+
+Inspired by institutional burn-and-mint networks (e.g. Canton Featured App rewards) and developer fee-sharing models (Sonic FeeM, Hyperliquid Builder Codes), Zabra ties builder incentives directly to **revenue-bearing network activity** rather than upfront pitch-deck grants — using a two-layer structure that stays inside the 1,000,000,000 `ZBR` genesis supply cap:
+
+| Layer | Funding Source | How It Works | Anti-Gaming Property |
+| :--- | :--- | :--- | :--- |
+| **Layer 1: Perpetual Builder Fee Share** *(post-audit on-chain activation)* | Carved directly from real `x/settlement` / `zabra-amm` protocol fees (e.g., `10%–15%` of the fee) | Builders tag transactions they originate with their `builder_id` and earn a share of real USD/`ZBR` fees paid | **Mathematically un-farmable** (rebate is strictly `< 100%` of fees paid) |
+| **Layer 2: Verified Activity `ZBR` Pool** *(5-year growth engine)* | `25%` genesis allocation (`250,000,000 ZBR`) split from the original `35%` Ecosystem bucket | Monthly/quarterly epochs score builders strictly on **real protocol fees generated** (`x/settlement` 0.5% fees, `zabra-amm` 0.05% protocol fees, and paid gas) weighted by **unique counterparty diversity** | Protected by zero weight on free transfers, epoch rollover caps, review ceilings, and multi-year vesting |
+
+#### Anti-Wash Scoring Rules
+1. **Fee-Bearing Activity Only:** Ordinary `x/bank` sends (`0%` fee) and free/spam transactions earn **zero** builder points.
+2. **Counterparty Diversity Weighting:** Self-loops between a small cluster of addresses are heavily discounted; real volume across distinct senders, recipients, and KYA principals scores highest.
+3. **Tier-2 Lean-4 Quality Multiplier:** Apps built on **Tier-2 Lean-4 verified Zabra Programs** (`x/verifier`) qualify for a governance-tunable multiplier (e.g., `1.25x–1.5x`).
+4. **Epoch Rollover Cap (Protects Early Supply):** Early low-volume epochs enforce a strict `ZBR`-per-fee-dollar ceiling so a handful of early transactions cannot drain a full month's pool. Any unallocated `ZBR` rolls forward into future higher-volume epochs.
+
+#### Potential Earnings vs. Reviewed Redemption Gate
+- **Provisional Scoreboard:** Dashboards display **Potential `ZBR` Earnings** (`Pending Review / Provisional`) computed from deterministic on-chain `builder_id` fee events — never an instant liquid auto-claim balance.
+- **Per-Epoch Redemption Ceiling & Manual Approval:**
+  - Claims **below** the per-epoch redemption ceiling (e.g., `25,000 ZBR` / epoch per builder in Era 1, governance-tunable) proceed into vesting after automated anti-wash checks and a **7-day public challenge window**.
+  - Claims **above** the ceiling trigger a **mandatory manual review** by Foundation / Governance (inspecting counterparty graph, KYA principal uniqueness, real product legitimacy, and absence of wash-loop self-dealing) before approval.
+- **Multi-Year Release & Vesting:** Approved redemptions release over a **multi-year / 6–12+ month vesting or auto-staked schedule** (e.g., `20%–25%` unlocked upon approval, remainder streamed linearly). Confirmed wash-trading or spoofing forfeits provisional points back to the pool.
+
+#### On-Chain Attribution (Live From Devnet)
+- `x/settlement`: Optional `builder_id` (`[a-z0-9._-]{1,64}`) on `MsgSettle` and `MsgCreateEscrow`, persisted on `Receipt` and `Escrow`, emitted on `settlement_settled` events, and aggregated per `(builder_id, denom)` via `Query/BuilderStats` and `Query/AllBuilderStats`.
+- `zabra-amm`: Optional `builder_id` on `ExecuteMsg::Swap`, emitted on swap events, and aggregated per `(builder_id, denom)` via `QueryMsg::BuilderStats` and `QueryMsg::AllBuilderStats`.
 
 ---
 

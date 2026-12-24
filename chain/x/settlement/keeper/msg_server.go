@@ -36,6 +36,9 @@ func (ms msgServer) Settle(ctx context.Context, msg *types.MsgSettle) (*types.Ms
 	if !msg.AmountUzbr.IsPositive() {
 		return nil, types.ErrInvalidAmount
 	}
+	if err := types.ValidateBuilderID(msg.BuilderId); err != nil {
+		return nil, err
+	}
 
 	if msg.DisclosureRecordId > 0 && ms.k.discChecker != nil {
 		ok, err := ms.k.discChecker.HasRecord(ctx, msg.DisclosureRecordId)
@@ -90,7 +93,7 @@ func (ms msgServer) Settle(ctx context.Context, msg *types.MsgSettle) (*types.Ms
 		}
 	}
 
-	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, msg.Payer, msg.Recipient, msg.AmountUzbr, fee, staker, treasury, burned, buyback, msg.ReceiptHash, msg.DisclosureRecordId, agentBacked)
+	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, msg.Payer, msg.Recipient, msg.AmountUzbr, fee, staker, treasury, burned, buyback, msg.ReceiptHash, msg.DisclosureRecordId, agentBacked, msg.BuilderId)
 	if err != nil {
 		return nil, err
 	}
@@ -108,6 +111,7 @@ func (ms msgServer) Settle(ctx context.Context, msg *types.MsgSettle) (*types.Ms
 			sdk.NewAttribute("burned_uzbr", burned.String()),
 			sdk.NewAttribute("buyback_routed", buyback.String()),
 			sdk.NewAttribute("agent_backed", fmt.Sprintf("%t", agentBacked)),
+			sdk.NewAttribute("builder_id", msg.BuilderId),
 		),
 	)
 	return &types.MsgSettleResponse{ReceiptId: rec.Id, Receipt: rec}, nil
@@ -128,6 +132,9 @@ func (ms msgServer) CreateEscrow(ctx context.Context, msg *types.MsgCreateEscrow
 	}
 	if !msg.AmountUzbr.IsPositive() {
 		return nil, types.ErrInvalidAmount
+	}
+	if err := types.ValidateBuilderID(msg.BuilderId); err != nil {
+		return nil, err
 	}
 
 	params, err := ms.k.GetParams(ctx)
@@ -174,6 +181,7 @@ func (ms msgServer) CreateEscrow(ctx context.Context, msg *types.MsgCreateEscrow
 		Status:             types.EscrowStatus_ESCROW_STATUS_OPEN,
 		CreatedAtHeight:    sdkCtx.BlockHeight(),
 		Denom:              denom,
+		BuilderId:          msg.BuilderId,
 	}
 	if err := ms.k.Escrows.Set(ctx, escrowID, escrow); err != nil {
 		return nil, err
@@ -224,10 +232,26 @@ func (ms msgServer) ReleaseEscrow(ctx context.Context, msg *types.MsgReleaseEscr
 	if err := ms.k.Escrows.Set(ctx, escrow.Id, escrow); err != nil {
 		return nil, err
 	}
-	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, escrow.Payer, escrow.Recipient, escrow.AmountUzbr, fee, staker, treasury, burned, buyback, escrow.ReceiptHash, escrow.DisclosureRecordId, false)
+	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, escrow.Payer, escrow.Recipient, escrow.AmountUzbr, fee, staker, treasury, burned, buyback, escrow.ReceiptHash, escrow.DisclosureRecordId, false, escrow.BuilderId)
 	if err != nil {
 		return nil, err
 	}
+	sdkCtx := sdk.UnwrapSDKContext(ctx)
+	sdkCtx.EventManager().EmitEvent(
+		sdk.NewEvent(
+			"settlement_settled",
+			sdk.NewAttribute("receipt_id", fmt.Sprintf("%d", rec.Id)),
+			sdk.NewAttribute("denom", denom),
+			sdk.NewAttribute("payer", escrow.Payer),
+			sdk.NewAttribute("recipient", escrow.Recipient),
+			sdk.NewAttribute("amount_uzbr", escrow.AmountUzbr.String()),
+			sdk.NewAttribute("fee_uzbr", fee.String()),
+			sdk.NewAttribute("burned_uzbr", burned.String()),
+			sdk.NewAttribute("buyback_routed", buyback.String()),
+			sdk.NewAttribute("agent_backed", "false"),
+			sdk.NewAttribute("builder_id", escrow.BuilderId),
+		),
+	)
 	return &types.MsgReleaseEscrowResponse{ReceiptId: rec.Id, Escrow: escrow}, nil
 }
 

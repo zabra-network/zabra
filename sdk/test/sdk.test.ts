@@ -31,6 +31,7 @@ import {
   msgConfidentialTransfer,
   msgCoSignAttestation,
   msgCreateDenom,
+  msgCreateEscrow,
   msgGrantDisclosure,
   msgIssuerBurn,
   msgIssuerFreezeAccount,
@@ -702,4 +703,40 @@ test("encodePrivateAddress / decodePrivateAddress roundtrip and validation", () 
   assert.deepEqual(decoded.kemPublicKey, kem.publicKey);
   assert.throws(() => decodePrivateAddress("zabra1abc"), /zpriv:/);
   assert.throws(() => decodePrivateAddress(`zpriv:${"aa".repeat(10)}:${bytesToHex(kem.publicKey)}`), /64-hex/);
+});
+
+test("msgSettle and msgCreateEscrow encode optional builderId cleanly", async () => {
+  const wallet = await ZabraWallet.fromSeed(new Uint8Array(32).fill(11));
+  const m1 = msgSettle({
+    payer: wallet.address,
+    recipient: wallet.address,
+    amountUzbr: "5000000",
+    denom: "uusdc",
+    builderId: "acme-pay",
+  });
+  assert.equal(m1.value.builder_id, "acme-pay");
+  const m2 = msgCreateEscrow({
+    payer: wallet.address,
+    recipient: wallet.address,
+    amountUzbr: "5000000",
+    denom: "uusdc",
+    builderId: "acme-escrow",
+  });
+  assert.equal(m2.value.builder_id, "acme-escrow");
+  const mDefault = msgSettle({
+    payer: wallet.address,
+    recipient: wallet.address,
+    amountUzbr: "1000000",
+  });
+  assert.equal(mDefault.value.builder_id, "");
+
+  const txRaw = wallet.signDirectTx([m1, m2, mDefault], {
+    chainId: "zabra-local-1",
+    accountNumber: 1,
+    sequence: 0,
+    gasLimit: 400_000,
+  });
+  const text = new TextDecoder("latin1").decode(txRaw);
+  assert.ok(text.includes("acme-pay"), "MsgSettle builder_id must be encoded in tx bytes");
+  assert.ok(text.includes("acme-escrow"), "MsgCreateEscrow builder_id must be encoded in tx bytes");
 });

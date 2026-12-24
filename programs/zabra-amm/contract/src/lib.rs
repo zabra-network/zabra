@@ -58,10 +58,26 @@ pub struct SimulateSwapResponse {
     pub new_reserve_out: Uint128,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct BuilderSwapStats {
+    pub builder_id: String,
+    pub denom: String,
+    pub total_volume: Uint128,
+    pub total_protocol_fees: Uint128,
+    pub swap_count: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct BuilderStatsResponse {
+    pub stats: Vec<BuilderSwapStats>,
+}
+
+const MAX_BUILDER_ID_LEN: usize = 64;
 const CONFIG: Item<Config> = Item::new("config");
 const POOLS: Map<u64, Pool> = Map::new("pools");
 const PAIR_INDEX: Map<(&str, &str), u64> = Map::new("pair_index");
 const LP_BALANCES: Map<(u64, &str), Uint128> = Map::new("lp_balances");
+const BUILDER_STATS: Map<(&str, &str), BuilderSwapStats> = Map::new("builder_stats");
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct InstantiateMsg {
@@ -90,6 +106,8 @@ pub enum ExecuteMsg {
         pool_id: u64,
         min_amount_out: Uint128,
         recipient: Option<String>,
+        #[serde(default)]
+        builder_id: Option<String>,
     },
     UpdateConfig {
         protocol_fee_bps: Option<u16>,
@@ -121,6 +139,27 @@ pub enum QueryMsg {
         offer_denom: String,
         offer_amount: Uint128,
     },
+    BuilderStats {
+        builder_id: String,
+    },
+    AllBuilderStats {},
+}
+
+fn validate_builder_id(id: &str) -> StdResult<()> {
+    if id.is_empty() || id.len() > MAX_BUILDER_ID_LEN {
+        return Err(StdError::generic_err(
+            "builder_id must be 1..=64 bytes matching [a-z0-9._-]",
+        ));
+    }
+    if !id
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
+    {
+        return Err(StdError::generic_err(
+            "builder_id must contain only [a-z0-9._-]",
+        ));
+    }
+    Ok(())
 }
 
 fn sort_pair(a: &str, b: &str) -> (String, String) {
@@ -335,11 +374,15 @@ pub fn execute(
             pool_id,
             min_amount_out,
             recipient,
+            builder_id,
         } => {
             if info.funds.len() != 1 {
                 return Err(StdError::generic_err(
                     "Swap requires exactly 1 native coin in funds",
                 ));
+            }
+            if let Some(ref bid) = builder_id {
+                validate_builder_id(bid)?;
             }
             let offer = &info.funds[0];
             let cfg = CONFIG.load(deps.storage)?;
@@ -391,7 +434,7 @@ pub fn execute(
                     amount: vec![Coin::new(swap_res.protocol_fee, offer.denom.clone())],
                 });
             }
-            Ok(Response::new()
+            let mut resp = Response::new()
                 .add_messages(msgs)
                 .add_attribute("action", "amm_swap")
                 .add_attribute("pool_id", pool_id.to_string())
@@ -399,7 +442,25 @@ pub fn execute(
                 .add_attribute("offer_amount", offer.amount.to_string())
                 .add_attribute("return_denom", out_denom)
                 .add_attribute("amount_out", swap_res.amount_out.to_string())
-                .add_attribute("protocol_fee", swap_res.protocol_fee.to_string()))
+                .add_attribute("protocol_fee", swap_res.protocol_fee.to_string());
+            if let Some(ref bid) = builder_id {
+                let key = (bid.as_str(), offer.denom.as_str());
+                let mut bs = BUILDER_STATS.may_load(deps.storage, key)?.unwrap_or(
+                    BuilderSwapStats {
+                        builder_id: bid.clone(),
+                        denom: offer.denom.clone(),
+                        total_volume: Uint128::zero(),
+                        total_protocol_fees: Uint128::zero(),
+                        swap_count: 0,
+                    },
+                );
+                bs.total_volume += offer.amount;
+                bs.total_protocol_fees += Uint128::new(swap_res.protocol_fee);
+                bs.swap_count += 1;
+                BUILDER_STATS.save(deps.storage, key, &bs)?;
+                resp = resp.add_attribute("builder_id", bid);
+            }
+            Ok(resp)
         }
         ExecuteMsg::UpdateConfig {
             protocol_fee_bps,
@@ -481,6 +542,135 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
                 new_reserve_in: Uint128::new(res.new_reserve_in),
                 new_reserve_out: Uint128::new(res.new_reserve_out),
             })
+        }
+        QueryMsg::BuilderStats { builder_id } => {
+            validate_builder_id(&builder_id)?;
+            let stats: Vec<BuilderSwapStats> = BUILDER_STATS
+                .prefix(builder_id.as_str())
+                .range(deps.storage, None, None, Order::Ascending)
+                .filter_map(|item| item.ok().map(|(_, s)| s))
+                .collect();
+            to_json_binary(&BuilderStatsResponse { stats })
+        }
+        QueryMsg::AllBuilderStats {} => {
+            let stats: Vec<BuilderSwapStats> = BUILDER_STATS
+                .range(deps.storage, None, None, Order::Ascending)
+                .filter_map(|item| item.ok().map(|(_, s)| s))
+                .collect();
+            to_json_binary(&BuilderStatsResponse { stats })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cosmwasm_std::testing::{message_info, mock_dependencies, mock_env};
+    use cosmwasm_std::from_json;
+
+    fn setup_pool(deps: DepsMut) {
+        let mock_api = cosmwasm_std::testing::MockApi::default();
+        let admin = mock_api.addr_make("admin");
+        let treasury = mock_api.addr_make("treasury");
+        instantiate(
+            deps,
+            mock_env(),
+            message_info(&admin, &[]),
+            InstantiateMsg {
+                protocol_fee_bps: Some(5),
+                fee_recipient: treasury.to_string(),
+                default_lp_fee_bps: Some(25),
+            },
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn swap_builder_attribution_and_validation() {
+        let mut deps = mock_dependencies();
+        let creator = deps.api.addr_make("creator");
+        let trader = deps.api.addr_make("trader");
+        setup_pool(deps.as_mut());
+
+        execute(
+            deps.as_mut(),
+            mock_env(),
+            message_info(
+                &creator,
+                &[
+                    Coin::new(10_000_000u128, "uusdc"),
+                    Coin::new(10_000_000u128, "uzbr"),
+                ],
+            ),
+            ExecuteMsg::CreatePool { lp_fee_bps: None },
+        )
+        .unwrap();
+
+        // 1. Unattributed swap works identically (backward-compatible JSON without builder_id).
+        let raw_swap: ExecuteMsg =
+            from_json(br#"{"swap":{"pool_id":1,"min_amount_out":"0","recipient":null}}"#).unwrap();
+        let resp0 = execute(
+            deps.as_mut(),
+            mock_env(),
+            message_info(&trader, &[Coin::new(100_000u128, "uusdc")]),
+            raw_swap,
+        )
+        .unwrap();
+        assert!(!resp0.attributes.iter().any(|a| a.key == "builder_id"));
+
+        // 2. Attributed swap records volume, protocol fee, swap count, and attribute.
+        let resp1 = execute(
+            deps.as_mut(),
+            mock_env(),
+            message_info(&trader, &[Coin::new(1_000_000u128, "uusdc")]),
+            ExecuteMsg::Swap {
+                pool_id: 1,
+                min_amount_out: Uint128::zero(),
+                recipient: None,
+                builder_id: Some("acme-dex".to_string()),
+            },
+        )
+        .unwrap();
+        assert!(resp1
+            .attributes
+            .iter()
+            .any(|a| a.key == "builder_id" && a.value == "acme-dex"));
+
+        let q_bin = query(
+            deps.as_ref(),
+            mock_env(),
+            QueryMsg::BuilderStats {
+                builder_id: "acme-dex".to_string(),
+            },
+        )
+        .unwrap();
+        let q: BuilderStatsResponse = from_json(q_bin).unwrap();
+        assert_eq!(q.stats.len(), 1);
+        assert_eq!(q.stats[0].builder_id, "acme-dex");
+        assert_eq!(q.stats[0].denom, "uusdc");
+        assert_eq!(q.stats[0].total_volume, Uint128::new(1_000_000));
+        assert_eq!(q.stats[0].total_protocol_fees, Uint128::new(500));
+        assert_eq!(q.stats[0].swap_count, 1);
+
+        let all_bin = query(deps.as_ref(), mock_env(), QueryMsg::AllBuilderStats {}).unwrap();
+        let all: BuilderStatsResponse = from_json(all_bin).unwrap();
+        assert_eq!(all.stats.len(), 1);
+
+        // 3. Invalid builder_ids rejected.
+        for bad in ["", "BAD ID", &"x".repeat(65)] {
+            let err = execute(
+                deps.as_mut(),
+                mock_env(),
+                message_info(&trader, &[Coin::new(100_000u128, "uusdc")]),
+                ExecuteMsg::Swap {
+                    pool_id: 1,
+                    min_amount_out: Uint128::zero(),
+                    recipient: None,
+                    builder_id: Some(bad.to_string()),
+                },
+            )
+            .unwrap_err();
+            assert!(err.to_string().contains("builder_id"));
         }
     }
 }

@@ -107,6 +107,35 @@ func DefaultDenomStats(denom string) DenomStats {
 	}
 }
 
+// ValidateBuilderID allows an empty builder_id (unattributed) or a lowercase
+// identifier up to MaxBuilderIDLen bytes matching [a-z0-9._-].
+func ValidateBuilderID(id string) error {
+	if id == "" {
+		return nil
+	}
+	if len(id) > MaxBuilderIDLen {
+		return ErrInvalidBuilderID.Wrapf("length %d exceeds max %d", len(id), MaxBuilderIDLen)
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		ok := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'
+		if !ok {
+			return ErrInvalidBuilderID.Wrapf("disallowed byte %q at index %d (allowed: a-z, 0-9, ., _, -)", c, i)
+		}
+	}
+	return nil
+}
+
+func DefaultBuilderStats(builderID, denom string) BuilderStats {
+	return BuilderStats{
+		BuilderId:     builderID,
+		Denom:         denom,
+		TotalVolume:   math.ZeroInt(),
+		TotalFees:     math.ZeroInt(),
+		TotalReceipts: 0,
+	}
+}
+
 func DefaultGenesis() *GenesisState {
 	return &GenesisState{
 		Params:        DefaultParams(),
@@ -116,6 +145,7 @@ func DefaultGenesis() *GenesisState {
 		Escrows:       []Escrow{},
 		Stats:         DefaultStats(),
 		DenomStats:    []DenomStats{},
+		BuilderStats:  []BuilderStats{},
 	}
 }
 

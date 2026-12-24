@@ -105,6 +105,15 @@ export interface SettlementReceipt {
   settled_at_height: string;
   denom?: string;
   buyback_routed?: UzbrAmount;
+  builder_id?: string;
+}
+
+export interface SettlementBuilderStats {
+  builder_id: string;
+  denom: string;
+  total_volume: UzbrAmount;
+  total_fees: UzbrAmount;
+  total_receipts: string;
 }
 
 export interface SettlementStats {

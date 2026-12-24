@@ -251,7 +251,8 @@ export function encodeProtoMessage(msg: ProtoMessage): Uint8Array {
         encodeFieldString(3, String(v.amount_uzbr)),
         encodeFieldString(4, v.receipt_hash ?? ""),
         encodeFieldUint64(5, v.disclosure_record_id ?? 0),
-        encodeFieldString(6, v.denom ?? "")
+        encodeFieldString(6, v.denom ?? ""),
+        encodeFieldString(7, v.builder_id ?? "")
       );
       break;
     case "/zabra.settlement.v1.MsgCreateEscrow":
@@ -262,7 +263,8 @@ export function encodeProtoMessage(msg: ProtoMessage): Uint8Array {
         encodeFieldString(4, String(v.amount_uzbr)),
         encodeFieldString(5, v.receipt_hash ?? ""),
         encodeFieldUint64(6, v.disclosure_record_id ?? 0),
-        encodeFieldString(7, v.denom ?? "")
+        encodeFieldString(7, v.denom ?? ""),
+        encodeFieldString(8, v.builder_id ?? "")
       );
       break;
     case "/zabra.confidential.v1.MsgShield":

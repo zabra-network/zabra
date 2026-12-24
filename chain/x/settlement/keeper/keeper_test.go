@@ -2,6 +2,7 @@ package keeper_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"cosmossdk.io/math"
@@ -287,4 +288,109 @@ func TestEscrowReleaseAndRefund(t *testing.T) {
 	_, err = ms.RefundEscrow(ctx, &types.MsgRefundEscrow{Sender: arbiter.String(), EscrowId: ce2.EscrowId})
 	require.NoError(t, err)
 	require.Equal(t, math.NewInt(8_000_000), bank.bal(payer.String(), "uzbr"))
+}
+
+func TestSettlementBuilderAttributionAndValidation(t *testing.T) {
+	storeKey := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx := testutil.DefaultContextWithDB(t, storeKey, storetypes.NewTransientStoreKey("t_builder")).Ctx
+	ctx = ctx.WithBlockHeight(20)
+	reg := cdctypes.NewInterfaceRegistry()
+	types.RegisterInterfaces(reg)
+	cdc := codec.NewProtoCodec(reg)
+
+	bank := newMockBank()
+	payer := sdk.AccAddress([]byte("payer_builder_000001"))
+	merchant := sdk.AccAddress([]byte("merch_builder_000002"))
+	arbiter := sdk.AccAddress([]byte("arbit_builder_000003"))
+	bank.add(payer.String(), "uzbr", math.NewInt(20_000_000))
+	bank.add(payer.String(), "uusdc", math.NewInt(50_000_000))
+
+	k := keeper.NewKeeper(cdc, runtime.NewKVStoreService(storeKey), "gov_authority", bank, nil, nil)
+	require.NoError(t, k.Params.Set(ctx, types.DefaultParams()))
+	ms := keeper.NewMsgServerImpl(k)
+	qs := keeper.NewQueryServerImpl(k)
+
+	// Invalid builder_id values MUST fail on both Settle and CreateEscrow.
+	for _, bad := range []string{"UPPER", "has space", strings.Repeat("a", 65)} {
+		_, err := ms.Settle(ctx, &types.MsgSettle{
+			Payer: payer.String(), Recipient: merchant.String(),
+			AmountUzbr: math.NewInt(1_000_000), BuilderId: bad,
+		})
+		require.ErrorIs(t, err, types.ErrInvalidBuilderID, "Settle should reject %q", bad)
+
+		_, err = ms.CreateEscrow(ctx, &types.MsgCreateEscrow{
+			Payer: payer.String(), Recipient: merchant.String(), Arbiter: arbiter.String(),
+			AmountUzbr: math.NewInt(1_000_000), BuilderId: bad,
+		})
+		require.ErrorIs(t, err, types.ErrInvalidBuilderID, "CreateEscrow should reject %q", bad)
+	}
+
+	// Attributed uzbr settlement.
+	res1, err := ms.Settle(ctx, &types.MsgSettle{
+		Payer: payer.String(), Recipient: merchant.String(),
+		AmountUzbr: math.NewInt(4_000_000), Denom: "uzbr", BuilderId: "acme-pay",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "acme-pay", res1.Receipt.BuilderId)
+
+	// Attributed uusdc settlement.
+	res2, err := ms.Settle(ctx, &types.MsgSettle{
+		Payer: payer.String(), Recipient: merchant.String(),
+		AmountUzbr: math.NewInt(10_000_000), Denom: "uusdc", BuilderId: "acme-pay",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "acme-pay", res2.Receipt.BuilderId)
+
+	// Attributed uusdc escrow release.
+	ce, err := ms.CreateEscrow(ctx, &types.MsgCreateEscrow{
+		Payer: payer.String(), Recipient: merchant.String(), Arbiter: arbiter.String(),
+		AmountUzbr: math.NewInt(6_000_000), Denom: "uusdc", BuilderId: "acme-pay",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "acme-pay", ce.Escrow.BuilderId)
+	rel, err := ms.ReleaseEscrow(ctx, &types.MsgReleaseEscrow{Sender: arbiter.String(), EscrowId: ce.EscrowId})
+	require.NoError(t, err)
+	rec3, err := k.Receipts.Get(ctx, rel.ReceiptId)
+	require.NoError(t, err)
+	require.Equal(t, "acme-pay", rec3.BuilderId)
+
+	// Unattributed settlement must NOT create an empty-key BuilderStats row.
+	_, err = ms.Settle(ctx, &types.MsgSettle{
+		Payer: payer.String(), Recipient: merchant.String(),
+		AmountUzbr: math.NewInt(2_000_000), Denom: "uzbr",
+	})
+	require.NoError(t, err)
+
+	// QueryBuilderStats returns acme-pay's exact per-denom totals.
+	qRes, err := qs.BuilderStats(ctx, &types.QueryBuilderStatsRequest{BuilderId: "acme-pay"})
+	require.NoError(t, err)
+	require.Len(t, qRes.Stats, 2)
+	byDenom := map[string]types.BuilderStats{}
+	for _, s := range qRes.Stats {
+		byDenom[s.Denom] = s
+	}
+	require.Equal(t, math.NewInt(4_000_000), byDenom["uzbr"].TotalVolume)
+	require.Equal(t, math.NewInt(20_000), byDenom["uzbr"].TotalFees)
+	require.Equal(t, uint64(1), byDenom["uzbr"].TotalReceipts)
+	require.Equal(t, math.NewInt(16_000_000), byDenom["uusdc"].TotalVolume)
+	require.Equal(t, math.NewInt(80_000), byDenom["uusdc"].TotalFees)
+	require.Equal(t, uint64(2), byDenom["uusdc"].TotalReceipts)
+
+	allRes, err := qs.AllBuilderStats(ctx, &types.QueryAllBuilderStatsRequest{})
+	require.NoError(t, err)
+	require.Len(t, allRes.Stats, 2)
+
+	// ExportGenesis / InitGenesis round-trip preserves BuilderStats.
+	exported, err := keeper.ExportGenesis(ctx, k)
+	require.NoError(t, err)
+	require.Len(t, exported.BuilderStats, 2)
+
+	storeKey2 := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx2 := testutil.DefaultContextWithDB(t, storeKey2, storetypes.NewTransientStoreKey("t_builder2")).Ctx
+	k2 := keeper.NewKeeper(cdc, runtime.NewKVStoreService(storeKey2), "gov_authority", bank, nil, nil)
+	require.NoError(t, keeper.InitGenesis(ctx2, k2, *exported))
+	qs2 := keeper.NewQueryServerImpl(k2)
+	allRes2, err := qs2.AllBuilderStats(ctx2, &types.QueryAllBuilderStatsRequest{})
+	require.NoError(t, err)
+	require.Equal(t, allRes.Stats, allRes2.Stats)
 }

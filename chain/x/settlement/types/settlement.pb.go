@@ -172,6 +172,7 @@ type Receipt struct {
 	SettledAtHeight    int64                 `protobuf:"varint,10,opt,name=settled_at_height,json=settledAtHeight,proto3" json:"settled_at_height,omitempty"`
 	Denom              string                `protobuf:"bytes,11,opt,name=denom,proto3" json:"denom,omitempty"`
 	BuybackRouted      cosmossdk_io_math.Int `protobuf:"bytes,12,opt,name=buyback_routed,json=buybackRouted,proto3,customtype=cosmossdk.io/math.Int" json:"buyback_routed"`
+	BuilderId          string                `protobuf:"bytes,13,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
 }
 
 func (m *Receipt) Reset()         { *m = Receipt{} }
@@ -263,6 +264,13 @@ func (m *Receipt) GetDenom() string {
 	return ""
 }
 
+func (m *Receipt) GetBuilderId() string {
+	if m != nil {
+		return m.BuilderId
+	}
+	return ""
+}
+
 // Escrow holds funds until released (splitting protocol fee) or refunded.
 type Escrow struct {
 	Id                 uint64                `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -275,6 +283,7 @@ type Escrow struct {
 	Status             EscrowStatus          `protobuf:"varint,8,opt,name=status,proto3,enum=zabra.settlement.v1.EscrowStatus" json:"status,omitempty"`
 	CreatedAtHeight    int64                 `protobuf:"varint,9,opt,name=created_at_height,json=createdAtHeight,proto3" json:"created_at_height,omitempty"`
 	Denom              string                `protobuf:"bytes,10,opt,name=denom,proto3" json:"denom,omitempty"`
+	BuilderId          string                `protobuf:"bytes,11,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
 }
 
 func (m *Escrow) Reset()         { *m = Escrow{} }
@@ -369,6 +378,13 @@ func (m *Escrow) GetCreatedAtHeight() int64 {
 func (m *Escrow) GetDenom() string {
 	if m != nil {
 		return m.Denom
+	}
+	return ""
+}
+
+func (m *Escrow) GetBuilderId() string {
+	if m != nil {
+		return m.BuilderId
 	}
 	return ""
 }
@@ -481,22 +497,87 @@ func (m *DenomStats) GetTotalReceipts() uint64 {
 	return 0
 }
 
+// BuilderStats tracks cumulative fee-bearing settlement volume attributed to a
+// builder_id per denomination for off-chain provisional scoring and review.
+type BuilderStats struct {
+	BuilderId     string                `protobuf:"bytes,1,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
+	Denom         string                `protobuf:"bytes,2,opt,name=denom,proto3" json:"denom,omitempty"`
+	TotalVolume   cosmossdk_io_math.Int `protobuf:"bytes,3,opt,name=total_volume,json=totalVolume,proto3,customtype=cosmossdk.io/math.Int" json:"total_volume"`
+	TotalFees     cosmossdk_io_math.Int `protobuf:"bytes,4,opt,name=total_fees,json=totalFees,proto3,customtype=cosmossdk.io/math.Int" json:"total_fees"`
+	TotalReceipts uint64                `protobuf:"varint,5,opt,name=total_receipts,json=totalReceipts,proto3" json:"total_receipts,omitempty"`
+}
+
+func (m *BuilderStats) Reset()         { *m = BuilderStats{} }
+func (m *BuilderStats) String() string { return proto.CompactTextString(m) }
+func (*BuilderStats) ProtoMessage()    {}
+func (*BuilderStats) Descriptor() ([]byte, []int) {
+	return fileDescriptor_8055636434a48a79, []int{5}
+}
+func (m *BuilderStats) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *BuilderStats) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_BuilderStats.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *BuilderStats) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_BuilderStats.Merge(m, src)
+}
+func (m *BuilderStats) XXX_Size() int {
+	return m.Size()
+}
+func (m *BuilderStats) XXX_DiscardUnknown() {
+	xxx_messageInfo_BuilderStats.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_BuilderStats proto.InternalMessageInfo
+
+func (m *BuilderStats) GetBuilderId() string {
+	if m != nil {
+		return m.BuilderId
+	}
+	return ""
+}
+
+func (m *BuilderStats) GetDenom() string {
+	if m != nil {
+		return m.Denom
+	}
+	return ""
+}
+
+func (m *BuilderStats) GetTotalReceipts() uint64 {
+	if m != nil {
+		return m.TotalReceipts
+	}
+	return 0
+}
+
 // GenesisState defines the x/settlement module's genesis state.
 type GenesisState struct {
-	Params        Params       `protobuf:"bytes,1,opt,name=params,proto3" json:"params"`
-	NextReceiptId uint64       `protobuf:"varint,2,opt,name=next_receipt_id,json=nextReceiptId,proto3" json:"next_receipt_id,omitempty"`
-	NextEscrowId  uint64       `protobuf:"varint,3,opt,name=next_escrow_id,json=nextEscrowId,proto3" json:"next_escrow_id,omitempty"`
-	Receipts      []Receipt    `protobuf:"bytes,4,rep,name=receipts,proto3" json:"receipts"`
-	Escrows       []Escrow     `protobuf:"bytes,5,rep,name=escrows,proto3" json:"escrows"`
-	Stats         Stats        `protobuf:"bytes,6,opt,name=stats,proto3" json:"stats"`
-	DenomStats    []DenomStats `protobuf:"bytes,7,rep,name=denom_stats,json=denomStats,proto3" json:"denom_stats"`
+	Params        Params         `protobuf:"bytes,1,opt,name=params,proto3" json:"params"`
+	NextReceiptId uint64         `protobuf:"varint,2,opt,name=next_receipt_id,json=nextReceiptId,proto3" json:"next_receipt_id,omitempty"`
+	NextEscrowId  uint64         `protobuf:"varint,3,opt,name=next_escrow_id,json=nextEscrowId,proto3" json:"next_escrow_id,omitempty"`
+	Receipts      []Receipt      `protobuf:"bytes,4,rep,name=receipts,proto3" json:"receipts"`
+	Escrows       []Escrow       `protobuf:"bytes,5,rep,name=escrows,proto3" json:"escrows"`
+	Stats         Stats          `protobuf:"bytes,6,opt,name=stats,proto3" json:"stats"`
+	DenomStats    []DenomStats   `protobuf:"bytes,7,rep,name=denom_stats,json=denomStats,proto3" json:"denom_stats"`
+	BuilderStats  []BuilderStats `protobuf:"bytes,8,rep,name=builder_stats,json=builderStats,proto3" json:"builder_stats"`
 }
 
 func (m *GenesisState) Reset()         { *m = GenesisState{} }
 func (m *GenesisState) String() string { return proto.CompactTextString(m) }
 func (*GenesisState) ProtoMessage()    {}
 func (*GenesisState) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{5}
+	return fileDescriptor_8055636434a48a79, []int{6}
 }
 func (m *GenesisState) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -574,6 +655,13 @@ func (m *GenesisState) GetDenomStats() []DenomStats {
 	return nil
 }
 
+func (m *GenesisState) GetBuilderStats() []BuilderStats {
+	if m != nil {
+		return m.BuilderStats
+	}
+	return nil
+}
+
 type MsgSettle struct {
 	Payer              string                `protobuf:"bytes,1,opt,name=payer,proto3" json:"payer,omitempty"`
 	Recipient          string                `protobuf:"bytes,2,opt,name=recipient,proto3" json:"recipient,omitempty"`
@@ -581,13 +669,14 @@ type MsgSettle struct {
 	ReceiptHash        string                `protobuf:"bytes,4,opt,name=receipt_hash,json=receiptHash,proto3" json:"receipt_hash,omitempty"`
 	DisclosureRecordId uint64                `protobuf:"varint,5,opt,name=disclosure_record_id,json=disclosureRecordId,proto3" json:"disclosure_record_id,omitempty"`
 	Denom              string                `protobuf:"bytes,6,opt,name=denom,proto3" json:"denom,omitempty"`
+	BuilderId          string                `protobuf:"bytes,7,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
 }
 
 func (m *MsgSettle) Reset()         { *m = MsgSettle{} }
 func (m *MsgSettle) String() string { return proto.CompactTextString(m) }
 func (*MsgSettle) ProtoMessage()    {}
 func (*MsgSettle) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{6}
+	return fileDescriptor_8055636434a48a79, []int{7}
 }
 func (m *MsgSettle) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -651,6 +740,13 @@ func (m *MsgSettle) GetDenom() string {
 	return ""
 }
 
+func (m *MsgSettle) GetBuilderId() string {
+	if m != nil {
+		return m.BuilderId
+	}
+	return ""
+}
+
 type MsgSettleResponse struct {
 	ReceiptId uint64  `protobuf:"varint,1,opt,name=receipt_id,json=receiptId,proto3" json:"receipt_id,omitempty"`
 	Receipt   Receipt `protobuf:"bytes,2,opt,name=receipt,proto3" json:"receipt"`
@@ -660,7 +756,7 @@ func (m *MsgSettleResponse) Reset()         { *m = MsgSettleResponse{} }
 func (m *MsgSettleResponse) String() string { return proto.CompactTextString(m) }
 func (*MsgSettleResponse) ProtoMessage()    {}
 func (*MsgSettleResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{7}
+	return fileDescriptor_8055636434a48a79, []int{8}
 }
 func (m *MsgSettleResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -711,13 +807,14 @@ type MsgCreateEscrow struct {
 	ReceiptHash        string                `protobuf:"bytes,5,opt,name=receipt_hash,json=receiptHash,proto3" json:"receipt_hash,omitempty"`
 	DisclosureRecordId uint64                `protobuf:"varint,6,opt,name=disclosure_record_id,json=disclosureRecordId,proto3" json:"disclosure_record_id,omitempty"`
 	Denom              string                `protobuf:"bytes,7,opt,name=denom,proto3" json:"denom,omitempty"`
+	BuilderId          string                `protobuf:"bytes,8,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
 }
 
 func (m *MsgCreateEscrow) Reset()         { *m = MsgCreateEscrow{} }
 func (m *MsgCreateEscrow) String() string { return proto.CompactTextString(m) }
 func (*MsgCreateEscrow) ProtoMessage()    {}
 func (*MsgCreateEscrow) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{8}
+	return fileDescriptor_8055636434a48a79, []int{9}
 }
 func (m *MsgCreateEscrow) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -788,6 +885,13 @@ func (m *MsgCreateEscrow) GetDenom() string {
 	return ""
 }
 
+func (m *MsgCreateEscrow) GetBuilderId() string {
+	if m != nil {
+		return m.BuilderId
+	}
+	return ""
+}
+
 type MsgCreateEscrowResponse struct {
 	EscrowId uint64 `protobuf:"varint,1,opt,name=escrow_id,json=escrowId,proto3" json:"escrow_id,omitempty"`
 	Escrow   Escrow `protobuf:"bytes,2,opt,name=escrow,proto3" json:"escrow"`
@@ -797,7 +901,7 @@ func (m *MsgCreateEscrowResponse) Reset()         { *m = MsgCreateEscrowResponse
 func (m *MsgCreateEscrowResponse) String() string { return proto.CompactTextString(m) }
 func (*MsgCreateEscrowResponse) ProtoMessage()    {}
 func (*MsgCreateEscrowResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{9}
+	return fileDescriptor_8055636434a48a79, []int{10}
 }
 func (m *MsgCreateEscrowResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -849,7 +953,7 @@ func (m *MsgReleaseEscrow) Reset()         { *m = MsgReleaseEscrow{} }
 func (m *MsgReleaseEscrow) String() string { return proto.CompactTextString(m) }
 func (*MsgReleaseEscrow) ProtoMessage()    {}
 func (*MsgReleaseEscrow) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{10}
+	return fileDescriptor_8055636434a48a79, []int{11}
 }
 func (m *MsgReleaseEscrow) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -901,7 +1005,7 @@ func (m *MsgReleaseEscrowResponse) Reset()         { *m = MsgReleaseEscrowRespon
 func (m *MsgReleaseEscrowResponse) String() string { return proto.CompactTextString(m) }
 func (*MsgReleaseEscrowResponse) ProtoMessage()    {}
 func (*MsgReleaseEscrowResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{11}
+	return fileDescriptor_8055636434a48a79, []int{12}
 }
 func (m *MsgReleaseEscrowResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -953,7 +1057,7 @@ func (m *MsgRefundEscrow) Reset()         { *m = MsgRefundEscrow{} }
 func (m *MsgRefundEscrow) String() string { return proto.CompactTextString(m) }
 func (*MsgRefundEscrow) ProtoMessage()    {}
 func (*MsgRefundEscrow) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{12}
+	return fileDescriptor_8055636434a48a79, []int{13}
 }
 func (m *MsgRefundEscrow) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1004,7 +1108,7 @@ func (m *MsgRefundEscrowResponse) Reset()         { *m = MsgRefundEscrowResponse
 func (m *MsgRefundEscrowResponse) String() string { return proto.CompactTextString(m) }
 func (*MsgRefundEscrowResponse) ProtoMessage()    {}
 func (*MsgRefundEscrowResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{13}
+	return fileDescriptor_8055636434a48a79, []int{14}
 }
 func (m *MsgRefundEscrowResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1049,7 +1153,7 @@ func (m *MsgUpdateParams) Reset()         { *m = MsgUpdateParams{} }
 func (m *MsgUpdateParams) String() string { return proto.CompactTextString(m) }
 func (*MsgUpdateParams) ProtoMessage()    {}
 func (*MsgUpdateParams) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{14}
+	return fileDescriptor_8055636434a48a79, []int{15}
 }
 func (m *MsgUpdateParams) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1099,7 +1203,7 @@ func (m *MsgUpdateParamsResponse) Reset()         { *m = MsgUpdateParamsResponse
 func (m *MsgUpdateParamsResponse) String() string { return proto.CompactTextString(m) }
 func (*MsgUpdateParamsResponse) ProtoMessage()    {}
 func (*MsgUpdateParamsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{15}
+	return fileDescriptor_8055636434a48a79, []int{16}
 }
 func (m *MsgUpdateParamsResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1135,7 +1239,7 @@ func (m *QueryParamsRequest) Reset()         { *m = QueryParamsRequest{} }
 func (m *QueryParamsRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryParamsRequest) ProtoMessage()    {}
 func (*QueryParamsRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{16}
+	return fileDescriptor_8055636434a48a79, []int{17}
 }
 func (m *QueryParamsRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1172,7 +1276,7 @@ func (m *QueryParamsResponse) Reset()         { *m = QueryParamsResponse{} }
 func (m *QueryParamsResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryParamsResponse) ProtoMessage()    {}
 func (*QueryParamsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{17}
+	return fileDescriptor_8055636434a48a79, []int{18}
 }
 func (m *QueryParamsResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1216,7 +1320,7 @@ func (m *QueryReceiptRequest) Reset()         { *m = QueryReceiptRequest{} }
 func (m *QueryReceiptRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryReceiptRequest) ProtoMessage()    {}
 func (*QueryReceiptRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{18}
+	return fileDescriptor_8055636434a48a79, []int{19}
 }
 func (m *QueryReceiptRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1260,7 +1364,7 @@ func (m *QueryReceiptResponse) Reset()         { *m = QueryReceiptResponse{} }
 func (m *QueryReceiptResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryReceiptResponse) ProtoMessage()    {}
 func (*QueryReceiptResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{19}
+	return fileDescriptor_8055636434a48a79, []int{20}
 }
 func (m *QueryReceiptResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1304,7 +1408,7 @@ func (m *QueryEscrowRequest) Reset()         { *m = QueryEscrowRequest{} }
 func (m *QueryEscrowRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryEscrowRequest) ProtoMessage()    {}
 func (*QueryEscrowRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{20}
+	return fileDescriptor_8055636434a48a79, []int{21}
 }
 func (m *QueryEscrowRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1348,7 +1452,7 @@ func (m *QueryEscrowResponse) Reset()         { *m = QueryEscrowResponse{} }
 func (m *QueryEscrowResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryEscrowResponse) ProtoMessage()    {}
 func (*QueryEscrowResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{21}
+	return fileDescriptor_8055636434a48a79, []int{22}
 }
 func (m *QueryEscrowResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1391,7 +1495,7 @@ func (m *QueryStatsRequest) Reset()         { *m = QueryStatsRequest{} }
 func (m *QueryStatsRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryStatsRequest) ProtoMessage()    {}
 func (*QueryStatsRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{22}
+	return fileDescriptor_8055636434a48a79, []int{23}
 }
 func (m *QueryStatsRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1428,7 +1532,7 @@ func (m *QueryStatsResponse) Reset()         { *m = QueryStatsResponse{} }
 func (m *QueryStatsResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryStatsResponse) ProtoMessage()    {}
 func (*QueryStatsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{23}
+	return fileDescriptor_8055636434a48a79, []int{24}
 }
 func (m *QueryStatsResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1472,7 +1576,7 @@ func (m *QueryDenomStatsRequest) Reset()         { *m = QueryDenomStatsRequest{}
 func (m *QueryDenomStatsRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryDenomStatsRequest) ProtoMessage()    {}
 func (*QueryDenomStatsRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{24}
+	return fileDescriptor_8055636434a48a79, []int{25}
 }
 func (m *QueryDenomStatsRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1516,7 +1620,7 @@ func (m *QueryDenomStatsResponse) Reset()         { *m = QueryDenomStatsResponse
 func (m *QueryDenomStatsResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryDenomStatsResponse) ProtoMessage()    {}
 func (*QueryDenomStatsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{25}
+	return fileDescriptor_8055636434a48a79, []int{26}
 }
 func (m *QueryDenomStatsResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1559,7 +1663,7 @@ func (m *QueryAllDenomStatsRequest) Reset()         { *m = QueryAllDenomStatsReq
 func (m *QueryAllDenomStatsRequest) String() string { return proto.CompactTextString(m) }
 func (*QueryAllDenomStatsRequest) ProtoMessage()    {}
 func (*QueryAllDenomStatsRequest) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{26}
+	return fileDescriptor_8055636434a48a79, []int{27}
 }
 func (m *QueryAllDenomStatsRequest) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1596,7 +1700,7 @@ func (m *QueryAllDenomStatsResponse) Reset()         { *m = QueryAllDenomStatsRe
 func (m *QueryAllDenomStatsResponse) String() string { return proto.CompactTextString(m) }
 func (*QueryAllDenomStatsResponse) ProtoMessage()    {}
 func (*QueryAllDenomStatsResponse) Descriptor() ([]byte, []int) {
-	return fileDescriptor_8055636434a48a79, []int{27}
+	return fileDescriptor_8055636434a48a79, []int{28}
 }
 func (m *QueryAllDenomStatsResponse) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -1632,6 +1736,174 @@ func (m *QueryAllDenomStatsResponse) GetStats() []DenomStats {
 	return nil
 }
 
+type QueryBuilderStatsRequest struct {
+	BuilderId string `protobuf:"bytes,1,opt,name=builder_id,json=builderId,proto3" json:"builder_id,omitempty"`
+}
+
+func (m *QueryBuilderStatsRequest) Reset()         { *m = QueryBuilderStatsRequest{} }
+func (m *QueryBuilderStatsRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryBuilderStatsRequest) ProtoMessage()    {}
+func (*QueryBuilderStatsRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_8055636434a48a79, []int{29}
+}
+func (m *QueryBuilderStatsRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryBuilderStatsRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryBuilderStatsRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryBuilderStatsRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryBuilderStatsRequest.Merge(m, src)
+}
+func (m *QueryBuilderStatsRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryBuilderStatsRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryBuilderStatsRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryBuilderStatsRequest proto.InternalMessageInfo
+
+func (m *QueryBuilderStatsRequest) GetBuilderId() string {
+	if m != nil {
+		return m.BuilderId
+	}
+	return ""
+}
+
+type QueryBuilderStatsResponse struct {
+	Stats []BuilderStats `protobuf:"bytes,1,rep,name=stats,proto3" json:"stats"`
+}
+
+func (m *QueryBuilderStatsResponse) Reset()         { *m = QueryBuilderStatsResponse{} }
+func (m *QueryBuilderStatsResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryBuilderStatsResponse) ProtoMessage()    {}
+func (*QueryBuilderStatsResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_8055636434a48a79, []int{30}
+}
+func (m *QueryBuilderStatsResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryBuilderStatsResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryBuilderStatsResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryBuilderStatsResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryBuilderStatsResponse.Merge(m, src)
+}
+func (m *QueryBuilderStatsResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryBuilderStatsResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryBuilderStatsResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryBuilderStatsResponse proto.InternalMessageInfo
+
+func (m *QueryBuilderStatsResponse) GetStats() []BuilderStats {
+	if m != nil {
+		return m.Stats
+	}
+	return nil
+}
+
+type QueryAllBuilderStatsRequest struct {
+}
+
+func (m *QueryAllBuilderStatsRequest) Reset()         { *m = QueryAllBuilderStatsRequest{} }
+func (m *QueryAllBuilderStatsRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryAllBuilderStatsRequest) ProtoMessage()    {}
+func (*QueryAllBuilderStatsRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_8055636434a48a79, []int{31}
+}
+func (m *QueryAllBuilderStatsRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAllBuilderStatsRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAllBuilderStatsRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAllBuilderStatsRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAllBuilderStatsRequest.Merge(m, src)
+}
+func (m *QueryAllBuilderStatsRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAllBuilderStatsRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAllBuilderStatsRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAllBuilderStatsRequest proto.InternalMessageInfo
+
+type QueryAllBuilderStatsResponse struct {
+	Stats []BuilderStats `protobuf:"bytes,1,rep,name=stats,proto3" json:"stats"`
+}
+
+func (m *QueryAllBuilderStatsResponse) Reset()         { *m = QueryAllBuilderStatsResponse{} }
+func (m *QueryAllBuilderStatsResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryAllBuilderStatsResponse) ProtoMessage()    {}
+func (*QueryAllBuilderStatsResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_8055636434a48a79, []int{32}
+}
+func (m *QueryAllBuilderStatsResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAllBuilderStatsResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAllBuilderStatsResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAllBuilderStatsResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAllBuilderStatsResponse.Merge(m, src)
+}
+func (m *QueryAllBuilderStatsResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAllBuilderStatsResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAllBuilderStatsResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAllBuilderStatsResponse proto.InternalMessageInfo
+
+func (m *QueryAllBuilderStatsResponse) GetStats() []BuilderStats {
+	if m != nil {
+		return m.Stats
+	}
+	return nil
+}
+
 func init() {
 	proto.RegisterEnum("zabra.settlement.v1.EscrowStatus", EscrowStatus_name, EscrowStatus_value)
 	proto.RegisterType((*Params)(nil), "zabra.settlement.v1.Params")
@@ -1639,6 +1911,7 @@ func init() {
 	proto.RegisterType((*Escrow)(nil), "zabra.settlement.v1.Escrow")
 	proto.RegisterType((*Stats)(nil), "zabra.settlement.v1.Stats")
 	proto.RegisterType((*DenomStats)(nil), "zabra.settlement.v1.DenomStats")
+	proto.RegisterType((*BuilderStats)(nil), "zabra.settlement.v1.BuilderStats")
 	proto.RegisterType((*GenesisState)(nil), "zabra.settlement.v1.GenesisState")
 	proto.RegisterType((*MsgSettle)(nil), "zabra.settlement.v1.MsgSettle")
 	proto.RegisterType((*MsgSettleResponse)(nil), "zabra.settlement.v1.MsgSettleResponse")
@@ -1662,6 +1935,10 @@ func init() {
 	proto.RegisterType((*QueryDenomStatsResponse)(nil), "zabra.settlement.v1.QueryDenomStatsResponse")
 	proto.RegisterType((*QueryAllDenomStatsRequest)(nil), "zabra.settlement.v1.QueryAllDenomStatsRequest")
 	proto.RegisterType((*QueryAllDenomStatsResponse)(nil), "zabra.settlement.v1.QueryAllDenomStatsResponse")
+	proto.RegisterType((*QueryBuilderStatsRequest)(nil), "zabra.settlement.v1.QueryBuilderStatsRequest")
+	proto.RegisterType((*QueryBuilderStatsResponse)(nil), "zabra.settlement.v1.QueryBuilderStatsResponse")
+	proto.RegisterType((*QueryAllBuilderStatsRequest)(nil), "zabra.settlement.v1.QueryAllBuilderStatsRequest")
+	proto.RegisterType((*QueryAllBuilderStatsResponse)(nil), "zabra.settlement.v1.QueryAllBuilderStatsResponse")
 }
 
 func init() {
@@ -1669,122 +1946,134 @@ func init() {
 }
 
 var fileDescriptor_8055636434a48a79 = []byte{
-	// 1828 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xc4, 0x59, 0xcd, 0x6f, 0x1b, 0xc7,
-	0x15, 0xd7, 0x72, 0xf9, 0x21, 0x3e, 0x4a, 0xb2, 0x34, 0x56, 0x2d, 0x7a, 0x65, 0xcb, 0xca, 0xd6,
-	0x76, 0x18, 0x45, 0x22, 0x6d, 0xb5, 0x70, 0x11, 0xa7, 0x28, 0x20, 0x59, 0x54, 0xa3, 0xc2, 0x76,
-	0x94, 0xa5, 0x94, 0xa0, 0x2d, 0x0a, 0x62, 0xc9, 0x1d, 0x93, 0x0b, 0x93, 0xbb, 0xcc, 0xce, 0xd0,
-	0x8e, 0xec, 0x1a, 0x08, 0x72, 0x2f, 0x50, 0xb4, 0xb9, 0xb4, 0xd7, 0xfe, 0x03, 0x39, 0xa4, 0x40,
-	0xff, 0x84, 0xa0, 0xa7, 0x20, 0xed, 0xa1, 0xe8, 0x21, 0x28, 0xec, 0xa2, 0x39, 0xb7, 0xfd, 0x07,
-	0x8a, 0xf9, 0xd8, 0x2f, 0x69, 0x29, 0x2d, 0x19, 0xc3, 0xbd, 0x71, 0xdf, 0xfc, 0xde, 0xef, 0x7d,
-	0xce, 0x9b, 0xd9, 0x25, 0x5c, 0x7d, 0x62, 0xb6, 0x3c, 0xb3, 0x46, 0x30, 0xa5, 0x3d, 0xdc, 0xc7,
-	0x0e, 0xad, 0x3d, 0xba, 0x19, 0x79, 0xaa, 0x0e, 0x3c, 0x97, 0xba, 0xe8, 0x3c, 0x47, 0x55, 0x23,
-	0xf2, 0x47, 0x37, 0xb5, 0xa5, 0xb6, 0x4b, 0xfa, 0x2e, 0xa9, 0xf5, 0x49, 0x87, 0x29, 0xf5, 0x49,
-	0x47, 0xa0, 0xb5, 0x8b, 0x62, 0xa1, 0xc9, 0x9f, 0x6a, 0xe2, 0x41, 0x2e, 0x2d, 0x76, 0xdc, 0x8e,
-	0x2b, 0xe4, 0xec, 0x97, 0x94, 0x5e, 0xea, 0xb8, 0x6e, 0xa7, 0x87, 0x6b, 0xe6, 0xc0, 0xae, 0x99,
-	0x8e, 0xe3, 0x52, 0x93, 0xda, 0xae, 0x23, 0x75, 0xf4, 0x3f, 0x64, 0x20, 0xbf, 0x6f, 0x7a, 0x66,
-	0x9f, 0xa0, 0x75, 0x40, 0xa1, 0x0f, 0xcd, 0x07, 0x18, 0x37, 0x5b, 0x03, 0x52, 0x56, 0x56, 0x95,
-	0xca, 0xac, 0x31, 0x1f, 0xae, 0xec, 0x62, 0xbc, 0x3d, 0x20, 0xa8, 0x02, 0xf3, 0x84, 0x9a, 0x0f,
-	0xb1, 0xd7, 0x24, 0x5d, 0xd3, 0x13, 0xd8, 0x0c, 0xc7, 0xce, 0x09, 0x79, 0x83, 0x89, 0x19, 0x72,
-	0x1d, 0x10, 0xf5, 0xb0, 0x49, 0x86, 0xde, 0x51, 0x04, 0xab, 0x0a, 0x5e, 0x7f, 0x25, 0x40, 0x5f,
-	0x85, 0xb9, 0xd6, 0xd0, 0x73, 0x22, 0xc8, 0x2c, 0x47, 0xce, 0x30, 0x69, 0x80, 0x5a, 0x86, 0x22,
-	0x73, 0xd0, 0xc2, 0x8e, 0xdb, 0x2f, 0xe7, 0x56, 0x95, 0x4a, 0xd1, 0x98, 0x7e, 0x80, 0xf1, 0x0e,
-	0x7b, 0x46, 0x6f, 0xc0, 0x42, 0xcb, 0x24, 0x58, 0x84, 0xc0, 0xb8, 0x18, 0x4b, 0x5e, 0xf8, 0xc6,
-	0x16, 0x58, 0x04, 0x43, 0xcf, 0x61, 0x3c, 0xd7, 0x60, 0xce, 0xec, 0xf5, 0xdc, 0xc7, 0xd8, 0x12,
-	0x5c, 0xa4, 0x5c, 0x58, 0x55, 0x2b, 0x45, 0x63, 0x56, 0x4a, 0x39, 0x21, 0xd1, 0xff, 0x9b, 0x85,
-	0x82, 0x81, 0xdb, 0xd8, 0x1e, 0x50, 0x34, 0x07, 0x19, 0xdb, 0xe2, 0x69, 0xc9, 0x1a, 0x19, 0xdb,
-	0x42, 0x55, 0xc8, 0x0d, 0xcc, 0x23, 0xec, 0xf1, 0xe8, 0x8b, 0xdb, 0xe5, 0xaf, 0x3e, 0xdf, 0x58,
-	0x94, 0x65, 0xd9, 0xb2, 0x2c, 0x0f, 0x13, 0xd2, 0xa0, 0x9e, 0xed, 0x74, 0x0c, 0x01, 0x43, 0xb7,
-	0xa0, 0xe8, 0xe1, 0xb6, 0x3d, 0xb0, 0xb1, 0x43, 0xcb, 0xea, 0x19, 0x3a, 0x21, 0x14, 0xdd, 0x85,
-	0x92, 0xd9, 0x77, 0x87, 0x0e, 0x6d, 0x0e, 0x9f, 0xb4, 0x3c, 0x9e, 0x95, 0xe2, 0xf6, 0x9b, 0x5f,
-	0x7c, 0x7d, 0x65, 0xea, 0xef, 0x5f, 0x5f, 0xf9, 0x8e, 0xd0, 0x26, 0xd6, 0xc3, 0xaa, 0xed, 0xd6,
-	0xfa, 0x26, 0xed, 0x56, 0xf7, 0x1c, 0xfa, 0xd5, 0xe7, 0x1b, 0x20, 0x69, 0xf7, 0x1c, 0x6a, 0x80,
-	0xd0, 0x3f, 0x7c, 0xd2, 0xf2, 0xd0, 0x2e, 0xb0, 0x7c, 0x09, 0xaa, 0xdc, 0xf8, 0x54, 0x85, 0x07,
-	0x18, 0x73, 0x9e, 0xbb, 0x50, 0x62, 0x29, 0xc6, 0x96, 0xa0, 0xca, 0x4f, 0xe0, 0x95, 0xd0, 0xe7,
-	0x6c, 0xaf, 0xc1, 0x8c, 0x27, 0xd2, 0xdc, 0xec, 0x9a, 0xa4, 0x5b, 0x2e, 0xf0, 0xca, 0x96, 0xa4,
-	0xec, 0x1d, 0x93, 0x74, 0xd1, 0x0d, 0x58, 0xb4, 0x6c, 0xd2, 0xee, 0xb9, 0x64, 0xe8, 0xe1, 0xa6,
-	0x87, 0xdb, 0xae, 0x67, 0x35, 0x6d, 0xab, 0x3c, 0xcd, 0x0b, 0x82, 0xc2, 0x35, 0x83, 0x2f, 0xed,
-	0x59, 0x8c, 0xd4, 0xec, 0xb0, 0x96, 0x6e, 0x99, 0xed, 0x87, 0xd8, 0x2a, 0x17, 0x57, 0x95, 0xca,
-	0xb4, 0x51, 0xe2, 0xb2, 0x6d, 0x2e, 0x42, 0x6b, 0xb0, 0x20, 0x1a, 0xdc, 0x6a, 0x9a, 0xb4, 0xd9,
-	0xc5, 0x76, 0xa7, 0x4b, 0xcb, 0xb0, 0xaa, 0x54, 0x54, 0xe3, 0x9c, 0x5c, 0xd8, 0xa2, 0xef, 0x70,
-	0x31, 0x5a, 0x84, 0x9c, 0x68, 0xbb, 0x12, 0x77, 0x4e, 0x3c, 0x20, 0x83, 0xb5, 0xed, 0x11, 0xb3,
-	0xd0, 0xf4, 0xdc, 0x21, 0xc5, 0x56, 0x79, 0x66, 0xfc, 0x54, 0xcc, 0x4a, 0x0a, 0x83, 0x33, 0xe8,
-	0x7f, 0x55, 0x21, 0x5f, 0x27, 0x6d, 0xcf, 0x7d, 0xfc, 0x7f, 0x6b, 0xba, 0x4d, 0x28, 0x98, 0x5e,
-	0xcb, 0xa6, 0xd8, 0x6f, 0xb8, 0xd1, 0x5a, 0x3e, 0xf0, 0x78, 0xa3, 0xe6, 0xbe, 0x5d, 0xa3, 0x1e,
-	0x6f, 0x89, 0x7c, 0xfa, 0x96, 0x28, 0x8c, 0x6c, 0x89, 0xb7, 0x20, 0x4f, 0xa8, 0x49, 0x87, 0x84,
-	0xb7, 0xcd, 0xdc, 0xe6, 0x6b, 0xd5, 0x84, 0x19, 0x5c, 0x15, 0xb9, 0x6f, 0x70, 0xa0, 0x21, 0x15,
-	0x58, 0xab, 0xb4, 0x3d, 0x6c, 0xd2, 0x58, 0xab, 0x14, 0x45, 0xab, 0xc8, 0x85, 0x93, 0xad, 0x02,
-	0x91, 0x56, 0xd1, 0xff, 0x98, 0x81, 0x1c, 0x23, 0x25, 0xe8, 0x03, 0x58, 0xa0, 0x2e, 0x35, 0x7b,
-	0xcd, 0x47, 0x6e, 0x6f, 0xd8, 0x97, 0xbb, 0x51, 0x19, 0x3f, 0x5f, 0xe7, 0x38, 0xcb, 0xfb, 0x9c,
-	0x84, 0x27, 0xad, 0x01, 0x42, 0xc4, 0x46, 0x20, 0x11, 0xb4, 0x99, 0x09, 0xda, 0x91, 0x73, 0xec,
-	0x62, 0x4c, 0x38, 0x69, 0xe0, 0x6d, 0x74, 0xc3, 0xab, 0x93, 0x7a, 0xbb, 0x1d, 0xee, 0xfa, 0x6b,
-	0x30, 0x27, 0x88, 0x65, 0x51, 0xc5, 0xc8, 0xcf, 0x4a, 0xfb, 0x72, 0xee, 0x12, 0xfd, 0xcf, 0x59,
-	0x00, 0x3e, 0x8f, 0x45, 0xf2, 0x82, 0xe4, 0x2a, 0xd1, 0x7d, 0x78, 0x1f, 0x66, 0xa2, 0x29, 0x9d,
-	0x24, 0xec, 0x52, 0x24, 0x9b, 0xe8, 0x27, 0x00, 0x61, 0x26, 0x27, 0x89, 0xb6, 0x18, 0x24, 0x31,
-	0x4c, 0xa0, 0x3c, 0x38, 0x39, 0x65, 0x76, 0xd2, 0x04, 0x36, 0x38, 0x09, 0x27, 0xfe, 0x39, 0x9c,
-	0x17, 0xc4, 0xc1, 0x39, 0xcb, 0xa9, 0x27, 0xd8, 0x79, 0xc2, 0xc1, 0x03, 0x49, 0xc3, 0xc9, 0x83,
-	0x8c, 0x8a, 0xb2, 0x97, 0xf3, 0x93, 0x66, 0x54, 0x54, 0x1c, 0xfd, 0x02, 0x16, 0x7d, 0xbe, 0xd8,
-	0xbc, 0x2c, 0x8c, 0xcf, 0x8b, 0x24, 0x6f, 0x64, 0x68, 0x26, 0x34, 0xd3, 0x74, 0x52, 0x33, 0x7d,
-	0xaa, 0xc2, 0xcc, 0x8f, 0xb1, 0x83, 0x89, 0x4d, 0x58, 0x3b, 0x61, 0x36, 0x12, 0x06, 0xfc, 0x1e,
-	0xc4, 0xfb, 0xa9, 0xb4, 0xb9, 0x9c, 0x38, 0x12, 0xc4, 0x55, 0x69, 0x3b, 0xcb, 0xbc, 0x34, 0xa4,
-	0x02, 0xba, 0x0e, 0xe7, 0x1c, 0xfc, 0x11, 0xf5, 0x2d, 0xb2, 0xd1, 0x93, 0x11, 0x36, 0x99, 0x58,
-	0x9a, 0xdc, 0xb3, 0xd8, 0xd5, 0x86, 0xe3, 0x30, 0x9f, 0x2b, 0x0c, 0xa6, 0x72, 0xd8, 0x0c, 0x93,
-	0x8a, 0x61, 0xb3, 0x67, 0xa1, 0x1f, 0xc1, 0x74, 0x64, 0x1f, 0xa8, 0x95, 0xd2, 0xe6, 0xa5, 0x44,
-	0x57, 0x24, 0xaf, 0xf4, 0x25, 0xd0, 0x41, 0x6f, 0x43, 0x41, 0x18, 0x60, 0x0d, 0xa0, 0x8e, 0x8c,
-	0x44, 0xd8, 0x93, 0xda, 0xbe, 0x06, 0xba, 0x05, 0x39, 0x36, 0xe7, 0xc4, 0x75, 0xa9, 0xb4, 0xa9,
-	0x25, 0xaa, 0xf2, 0xfd, 0x27, 0x35, 0x05, 0x1c, 0xed, 0x42, 0x89, 0xef, 0xbf, 0xa6, 0xd0, 0x2e,
-	0x70, 0xc3, 0x57, 0x12, 0xb5, 0xc3, 0x2d, 0x2c, 0x29, 0xc0, 0x0a, 0x24, 0xfa, 0x9f, 0x32, 0x50,
-	0xbc, 0x47, 0x3a, 0x0d, 0xae, 0x11, 0x9e, 0x72, 0xca, 0x04, 0xa7, 0x5c, 0x66, 0xe2, 0xab, 0x95,
-	0xfa, 0x72, 0x4f, 0xac, 0x6c, 0xfa, 0x13, 0x2b, 0x37, 0xf2, 0xc4, 0x0a, 0xa6, 0x5d, 0x3e, 0x32,
-	0xed, 0x6e, 0xc3, 0x27, 0xdf, 0x7c, 0xb6, 0x26, 0x82, 0xd7, 0x07, 0xb0, 0x10, 0x64, 0xce, 0xc0,
-	0x64, 0xe0, 0x3a, 0x04, 0xa3, 0xcb, 0x00, 0x91, 0xae, 0x14, 0xf7, 0x87, 0xa2, 0x17, 0x74, 0xe4,
-	0x0f, 0xa1, 0x20, 0x1f, 0x78, 0xba, 0xd2, 0xb5, 0x9a, 0xaf, 0xa2, 0xff, 0x27, 0x03, 0xe7, 0xee,
-	0x91, 0xce, 0x1d, 0x7e, 0xea, 0xc9, 0x8b, 0xca, 0xab, 0x2a, 0x59, 0xe4, 0x62, 0xa2, 0x4e, 0x78,
-	0x31, 0xc9, 0xbe, 0xdc, 0x32, 0xe7, 0xd2, 0x97, 0x39, 0x7f, 0x76, 0x99, 0x0b, 0xa3, 0xca, 0xfc,
-	0x21, 0x2c, 0x1d, 0xcb, 0x79, 0x50, 0xec, 0x65, 0x28, 0x86, 0xa3, 0x45, 0xd4, 0x7a, 0x1a, 0xfb,
-	0x63, 0xe5, 0x2d, 0xc8, 0x8b, 0xdf, 0xb2, 0xd2, 0x29, 0xa6, 0x82, 0x54, 0xd0, 0x1d, 0x98, 0xbf,
-	0x47, 0x3a, 0x06, 0xee, 0x61, 0x93, 0xf8, 0x75, 0xbe, 0x01, 0x79, 0x82, 0x1d, 0x2b, 0x45, 0xa1,
-	0x25, 0x2e, 0xee, 0x5d, 0x26, 0xee, 0xdd, 0xed, 0x12, 0x8b, 0x50, 0x22, 0x75, 0x0a, 0xe5, 0xe3,
-	0xf6, 0xd2, 0x36, 0xf4, 0xb7, 0x88, 0xb2, 0xcf, 0x9b, 0xd9, 0xc0, 0x0f, 0x86, 0x8e, 0xf5, 0x0a,
-	0x82, 0x3c, 0x80, 0xa5, 0x63, 0xe6, 0x82, 0x18, 0xc3, 0x20, 0x94, 0x71, 0x83, 0xf8, 0x54, 0xe1,
-	0x51, 0x1c, 0x0e, 0x2c, 0x93, 0x62, 0xf9, 0x5e, 0x7f, 0x0b, 0x8a, 0xe6, 0x90, 0x76, 0x5d, 0xcf,
-	0xa6, 0x47, 0x67, 0x06, 0x12, 0x42, 0x23, 0x27, 0x62, 0x66, 0xcc, 0x13, 0xf1, 0xf6, 0x1c, 0x8b,
-	0x34, 0xa4, 0xd2, 0x2f, 0xc2, 0xd2, 0x31, 0xaf, 0xfc, 0x60, 0xf5, 0x45, 0x40, 0xef, 0x0d, 0xb1,
-	0x77, 0xe4, 0x8b, 0x3f, 0x1c, 0x62, 0x42, 0xf5, 0x7d, 0x38, 0x1f, 0x93, 0x86, 0x99, 0x99, 0xf0,
-	0x90, 0xd6, 0xbf, 0x2f, 0x19, 0xe5, 0x2c, 0x93, 0x86, 0xce, 0xe8, 0x27, 0xfd, 0x00, 0x16, 0xe3,
-	0x5a, 0xd2, 0x91, 0xc8, 0xe0, 0x54, 0xc6, 0x1f, 0x9c, 0x37, 0x65, 0xcc, 0x7e, 0xdd, 0x85, 0x2b,
-	0xa7, 0x6d, 0xdf, 0x20, 0x21, 0x2f, 0xaf, 0x55, 0xce, 0xc3, 0x02, 0x67, 0xe4, 0x07, 0xaf, 0x9f,
-	0xf7, 0xbb, 0x80, 0xa2, 0x42, 0x69, 0x25, 0xb8, 0x15, 0x28, 0x63, 0xdd, 0x0a, 0xf4, 0x2a, 0x5c,
-	0xe0, 0x6c, 0xe1, 0x91, 0xef, 0xc7, 0x9a, 0x78, 0x79, 0xd7, 0xdf, 0x87, 0xa5, 0x13, 0x78, 0xe9,
-	0xc2, 0xdb, 0x71, 0x17, 0x52, 0x5e, 0x2d, 0xa4, 0x1f, 0xcb, 0x70, 0x91, 0xf3, 0x6e, 0xf5, 0x7a,
-	0x27, 0x5c, 0xd1, 0x7f, 0x0a, 0x5a, 0xd2, 0xe2, 0x49, 0xbb, 0xea, 0xb8, 0x76, 0xd7, 0x9e, 0xc1,
-	0x4c, 0xf4, 0x1d, 0x12, 0x5d, 0x86, 0x8b, 0xf5, 0xc6, 0x1d, 0xe3, 0xdd, 0x0f, 0x9a, 0x8d, 0x83,
-	0xad, 0x83, 0xc3, 0x46, 0xf3, 0xf0, 0x7e, 0x63, 0xbf, 0x7e, 0x67, 0x6f, 0x77, 0xaf, 0xbe, 0x33,
-	0x3f, 0x85, 0x2e, 0x00, 0x8a, 0x2f, 0xbf, 0xbb, 0x5f, 0xbf, 0x3f, 0xaf, 0x20, 0x0d, 0x2e, 0xc4,
-	0xe5, 0x46, 0xfd, 0x6e, 0x7d, 0xab, 0x51, 0xdf, 0x99, 0xcf, 0x24, 0xad, 0xed, 0x1e, 0xde, 0xdf,
-	0xa9, 0xef, 0xcc, 0xab, 0x9b, 0xff, 0x56, 0x41, 0xbd, 0x47, 0x3a, 0x68, 0x1f, 0xf2, 0xf2, 0x42,
-	0xb5, 0x92, 0xe8, 0x7e, 0x70, 0x6d, 0xd0, 0xae, 0x9f, 0xbe, 0x1e, 0x64, 0xa5, 0x05, 0x33, 0xb1,
-	0x53, 0xff, 0xea, 0x28, 0xbd, 0x28, 0x4a, 0x5b, 0x4f, 0x83, 0x0a, 0x6c, 0x60, 0x98, 0x8d, 0x1f,
-	0x39, 0xd7, 0x46, 0xa9, 0xc7, 0x60, 0xda, 0x46, 0x2a, 0x58, 0x34, 0x94, 0xd8, 0xcc, 0xbf, 0x3a,
-	0x5a, 0x3d, 0x44, 0x69, 0xeb, 0x69, 0x50, 0x51, 0x1b, 0xb1, 0x89, 0x3c, 0xd2, 0x46, 0x14, 0xa5,
-	0xad, 0xa7, 0x41, 0xf9, 0x36, 0xb4, 0xdc, 0xc7, 0xdf, 0x7c, 0xb6, 0xa6, 0x6c, 0xfe, 0x2b, 0x0f,
-	0x39, 0xde, 0xce, 0xe8, 0x63, 0x25, 0xf8, 0xb2, 0xfb, 0x7a, 0x22, 0xd3, 0xc9, 0xb1, 0xab, 0x55,
-	0xce, 0x06, 0xca, 0xb1, 0xfd, 0xdd, 0x4f, 0xfe, 0xf2, 0xcf, 0xdf, 0x66, 0x2e, 0xa3, 0xe5, 0x5a,
-	0xd2, 0x37, 0x6e, 0xf9, 0x62, 0xf4, 0x1b, 0x25, 0xfc, 0x6c, 0x7a, 0x0a, 0x75, 0x7c, 0x24, 0x6b,
-	0x6f, 0xa4, 0x40, 0x4a, 0x2f, 0x36, 0xb9, 0x17, 0xeb, 0x68, 0x2d, 0xd1, 0x0b, 0xff, 0x95, 0xa8,
-	0xf6, 0x34, 0x1c, 0xf1, 0xcf, 0xd0, 0xaf, 0x94, 0xe0, 0xab, 0xda, 0x29, 0x79, 0x89, 0x8d, 0x66,
-	0xad, 0x72, 0x36, 0x50, 0x7a, 0x74, 0x83, 0x7b, 0xb4, 0x86, 0x2a, 0x89, 0x1e, 0xc9, 0xd7, 0xac,
-	0xda, 0xd3, 0x60, 0xd0, 0x3f, 0x43, 0xbf, 0xf4, 0xbf, 0x06, 0x5d, 0x1f, 0x6d, 0x24, 0x3a, 0xb0,
-	0xb4, 0xd7, 0xcf, 0xc4, 0x49, 0x5f, 0x74, 0xee, 0xcb, 0x25, 0xa4, 0x25, 0xfa, 0x22, 0x5e, 0xdc,
-	0x7e, 0xa7, 0xc4, 0x3e, 0xaa, 0xbc, 0x39, 0x9a, 0xfb, 0xc4, 0xe4, 0xd4, 0xd6, 0xd3, 0x81, 0x53,
-	0x65, 0x86, 0x1f, 0x00, 0x1b, 0xdc, 0xa7, 0xda, 0x53, 0xfe, 0xf0, 0x0c, 0xfd, 0x5e, 0x81, 0xd9,
-	0xd8, 0x54, 0x46, 0xd5, 0xd1, 0x16, 0x93, 0x66, 0xbb, 0x56, 0x4b, 0x8d, 0x97, 0x4e, 0x56, 0xb8,
-	0x93, 0x3a, 0x5a, 0x3d, 0xcb, 0xc9, 0xed, 0xf7, 0xbe, 0x78, 0xbe, 0xa2, 0x7c, 0xf9, 0x7c, 0x45,
-	0xf9, 0xc7, 0xf3, 0x15, 0xe5, 0xd7, 0x2f, 0x56, 0xa6, 0xbe, 0x7c, 0xb1, 0x32, 0xf5, 0xb7, 0x17,
-	0x2b, 0x53, 0x3f, 0xfb, 0x41, 0xc7, 0xa6, 0xdd, 0x61, 0xab, 0xda, 0x76, 0xfb, 0x82, 0x65, 0xc3,
-	0xc1, 0xf4, 0xb1, 0xeb, 0x3d, 0x94, 0x9c, 0xed, 0xae, 0x69, 0x3b, 0xb5, 0x8f, 0xa2, 0xdc, 0xf4,
-	0x68, 0x80, 0x49, 0x2b, 0xcf, 0xff, 0x92, 0xf9, 0xde, 0xff, 0x06, 0x00, 0x7c, 0x63, 0x66, 0xcf,
-	0x37, 0x1a, 0x00, 0x00,
+	// 2017 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xc4, 0x59, 0xdd, 0x6f, 0xdb, 0xd6,
+	0x15, 0x37, 0x45, 0x7d, 0x58, 0x47, 0xf2, 0xd7, 0x8d, 0x17, 0xcb, 0x74, 0xe2, 0xb8, 0x9c, 0x93,
+	0xaa, 0xae, 0x2d, 0xc5, 0xde, 0x90, 0x22, 0xe9, 0x36, 0xc0, 0x8e, 0xe5, 0xd5, 0x83, 0x93, 0xba,
+	0x94, 0xdd, 0x62, 0x1d, 0x0a, 0x81, 0x12, 0x6f, 0x24, 0x22, 0x12, 0xa9, 0xf2, 0x52, 0x49, 0x9d,
+	0xcc, 0x40, 0xd1, 0x87, 0xbd, 0x0d, 0xd8, 0xba, 0xbd, 0x6c, 0x8f, 0x1b, 0xb0, 0xe7, 0x3e, 0x64,
+	0xff, 0x43, 0xb1, 0xa7, 0xa2, 0x7b, 0xd8, 0xb0, 0x87, 0x62, 0x48, 0x06, 0xf4, 0x79, 0xd8, 0x3f,
+	0x30, 0xf0, 0xde, 0xcb, 0x2f, 0x99, 0xb2, 0x28, 0xc5, 0x48, 0xdf, 0xc4, 0x7b, 0xcf, 0xf9, 0x9d,
+	0xdf, 0x39, 0xfc, 0xf1, 0x9e, 0x43, 0x0a, 0x56, 0x9f, 0xa8, 0x75, 0x4b, 0x2d, 0x13, 0x6c, 0xdb,
+	0x6d, 0xdc, 0xc1, 0x86, 0x5d, 0x7e, 0xb4, 0x19, 0xb8, 0x2a, 0x75, 0x2d, 0xd3, 0x36, 0xd1, 0x25,
+	0x6a, 0x55, 0x0a, 0xac, 0x3f, 0xda, 0x94, 0x16, 0x1a, 0x26, 0xe9, 0x98, 0xa4, 0xdc, 0x21, 0x4d,
+	0xc7, 0xa9, 0x43, 0x9a, 0xcc, 0x5a, 0x5a, 0x64, 0x1b, 0x35, 0x7a, 0x55, 0x66, 0x17, 0x7c, 0x6b,
+	0xbe, 0x69, 0x36, 0x4d, 0xb6, 0xee, 0xfc, 0xe2, 0xab, 0x57, 0x9a, 0xa6, 0xd9, 0x6c, 0xe3, 0xb2,
+	0xda, 0xd5, 0xcb, 0xaa, 0x61, 0x98, 0xb6, 0x6a, 0xeb, 0xa6, 0xc1, 0x7d, 0xe4, 0x3f, 0x27, 0x20,
+	0x7d, 0xa8, 0x5a, 0x6a, 0x87, 0xa0, 0x75, 0x40, 0x3e, 0x87, 0xda, 0x03, 0x8c, 0x6b, 0xf5, 0x2e,
+	0x29, 0x08, 0x2b, 0x42, 0x71, 0x4a, 0x99, 0xf5, 0x77, 0xf6, 0x30, 0xde, 0xe9, 0x12, 0x54, 0x84,
+	0x59, 0x62, 0xab, 0x0f, 0xb1, 0x55, 0x23, 0x2d, 0xd5, 0x62, 0xb6, 0x09, 0x6a, 0x3b, 0xcd, 0xd6,
+	0xab, 0xce, 0xb2, 0x63, 0xb9, 0x0e, 0xc8, 0xb6, 0xb0, 0x4a, 0x7a, 0xd6, 0x49, 0xc0, 0x56, 0x64,
+	0xb8, 0xee, 0x8e, 0x67, 0xbd, 0x0a, 0xd3, 0xf5, 0x9e, 0x65, 0x04, 0x2c, 0x93, 0xd4, 0x32, 0xef,
+	0xac, 0x7a, 0x56, 0x4b, 0x90, 0x75, 0x08, 0x6a, 0xd8, 0x30, 0x3b, 0x85, 0xd4, 0x8a, 0x50, 0xcc,
+	0x2a, 0x93, 0x0f, 0x30, 0xde, 0x75, 0xae, 0xd1, 0x1b, 0x30, 0x57, 0x57, 0x09, 0x66, 0x29, 0x38,
+	0x58, 0x0e, 0x4a, 0x9a, 0x71, 0x73, 0x36, 0x9c, 0x0c, 0x7a, 0x96, 0xe1, 0xe0, 0x5c, 0x87, 0x69,
+	0xb5, 0xdd, 0x36, 0x1f, 0x63, 0x8d, 0x61, 0x91, 0x42, 0x66, 0x45, 0x2c, 0x66, 0x95, 0x29, 0xbe,
+	0x4a, 0x01, 0x89, 0xfc, 0x79, 0x0a, 0x32, 0x0a, 0x6e, 0x60, 0xbd, 0x6b, 0xa3, 0x69, 0x48, 0xe8,
+	0x1a, 0x2d, 0x4b, 0x52, 0x49, 0xe8, 0x1a, 0x2a, 0x41, 0xaa, 0xab, 0x9e, 0x60, 0x8b, 0x66, 0x9f,
+	0xdd, 0x29, 0x7c, 0xfd, 0x6c, 0x63, 0x9e, 0xdf, 0x96, 0x6d, 0x4d, 0xb3, 0x30, 0x21, 0x55, 0xdb,
+	0xd2, 0x8d, 0xa6, 0xc2, 0xcc, 0xd0, 0x2d, 0xc8, 0x5a, 0xb8, 0xa1, 0x77, 0x75, 0x6c, 0xd8, 0x05,
+	0x71, 0x88, 0x8f, 0x6f, 0x8a, 0x0e, 0x20, 0xa7, 0x76, 0xcc, 0x9e, 0x61, 0xd7, 0x7a, 0x4f, 0xea,
+	0x16, 0xad, 0x4a, 0x76, 0xe7, 0xcd, 0x2f, 0xbf, 0xb9, 0x36, 0xf1, 0xaf, 0x6f, 0xae, 0x7d, 0x8f,
+	0x79, 0x13, 0xed, 0x61, 0x49, 0x37, 0xcb, 0x1d, 0xd5, 0x6e, 0x95, 0xf6, 0x0d, 0xfb, 0xeb, 0x67,
+	0x1b, 0xc0, 0x61, 0xf7, 0x0d, 0x5b, 0x01, 0xe6, 0x7f, 0xfc, 0xa4, 0x6e, 0xa1, 0x3d, 0x70, 0xea,
+	0xc5, 0xa0, 0x52, 0xa3, 0x43, 0x65, 0x1e, 0x60, 0x4c, 0x71, 0x0e, 0x20, 0xe7, 0x94, 0x18, 0x6b,
+	0x0c, 0x2a, 0x3d, 0x06, 0x2b, 0xe6, 0x4f, 0xd1, 0x5e, 0x83, 0xbc, 0xc5, 0xca, 0x5c, 0x6b, 0xa9,
+	0xa4, 0x55, 0xc8, 0xd0, 0x3b, 0x9b, 0xe3, 0x6b, 0xef, 0xa8, 0xa4, 0x85, 0x6e, 0xc2, 0xbc, 0xa6,
+	0x93, 0x46, 0xdb, 0x24, 0x3d, 0x0b, 0xd7, 0x2c, 0xdc, 0x30, 0x2d, 0xad, 0xa6, 0x6b, 0x85, 0x49,
+	0x7a, 0x43, 0x90, 0xbf, 0xa7, 0xd0, 0xad, 0x7d, 0xcd, 0x01, 0x55, 0x9b, 0x8e, 0xa4, 0xeb, 0x6a,
+	0xe3, 0x21, 0xd6, 0x0a, 0xd9, 0x15, 0xa1, 0x38, 0xa9, 0xe4, 0xe8, 0xda, 0x0e, 0x5d, 0x42, 0x6b,
+	0x30, 0xc7, 0x04, 0xae, 0xd5, 0x54, 0xbb, 0xd6, 0xc2, 0x7a, 0xb3, 0x65, 0x17, 0x60, 0x45, 0x28,
+	0x8a, 0xca, 0x0c, 0xdf, 0xd8, 0xb6, 0xdf, 0xa1, 0xcb, 0x68, 0x1e, 0x52, 0x4c, 0x76, 0x39, 0x4a,
+	0x8e, 0x5d, 0x20, 0xc5, 0x91, 0xed, 0x89, 0x13, 0xa1, 0x66, 0x99, 0x3d, 0x1b, 0x6b, 0x85, 0xfc,
+	0xe8, 0xa5, 0x98, 0xe2, 0x10, 0x0a, 0x45, 0x40, 0x57, 0x01, 0xea, 0x3d, 0xbd, 0xad, 0x61, 0xcb,
+	0x49, 0x70, 0x8a, 0x86, 0xcb, 0xf2, 0x95, 0x7d, 0x4d, 0xfe, 0x9f, 0x08, 0xe9, 0x0a, 0x69, 0x58,
+	0xe6, 0xe3, 0xef, 0x4c, 0x93, 0x5b, 0x90, 0x51, 0xad, 0xba, 0x6e, 0x63, 0x57, 0x8f, 0x83, 0xbd,
+	0x5c, 0xc3, 0x7e, 0x1d, 0xa7, 0x5e, 0x4e, 0xc7, 0xfd, 0x8a, 0x49, 0xc7, 0x57, 0x4c, 0x66, 0xa0,
+	0x62, 0x6e, 0x43, 0x9a, 0xd8, 0xaa, 0xdd, 0x23, 0x54, 0x55, 0xd3, 0x5b, 0xaf, 0x95, 0x22, 0x8e,
+	0xe8, 0x12, 0xab, 0x7d, 0x95, 0x1a, 0x2a, 0xdc, 0xc1, 0x51, 0x52, 0xc3, 0xc2, 0xaa, 0x1d, 0x52,
+	0x52, 0x96, 0x29, 0x89, 0x6f, 0x9c, 0x55, 0x12, 0x04, 0x95, 0x14, 0xbe, 0xeb, 0xb9, 0xfe, 0xbb,
+	0xfe, 0xd7, 0x04, 0xa4, 0x9c, 0x98, 0x04, 0x7d, 0x00, 0x73, 0xb6, 0x69, 0xab, 0xed, 0xda, 0x23,
+	0xb3, 0xdd, 0xeb, 0xf0, 0x67, 0x59, 0x18, 0xbd, 0x9c, 0x33, 0x14, 0xe5, 0x7d, 0x0a, 0x42, 0x6b,
+	0x5a, 0x05, 0xb6, 0xe4, 0x1c, 0xa0, 0x84, 0xc1, 0x26, 0xc6, 0x10, 0x33, 0xc5, 0xd8, 0xc3, 0x98,
+	0x50, 0x50, 0x8f, 0x6d, 0xf0, 0xb8, 0x10, 0xc7, 0x65, 0xbb, 0xe3, 0x9f, 0x19, 0xd7, 0x61, 0x9a,
+	0x01, 0xf3, 0x7b, 0xce, 0x1a, 0x46, 0x92, 0xc7, 0xe7, 0xa7, 0x36, 0x91, 0xff, 0x96, 0x04, 0xa0,
+	0xa7, 0x39, 0x2b, 0x9e, 0x57, 0x7b, 0x21, 0x58, 0xfb, 0xfb, 0x90, 0x0f, 0x96, 0x74, 0x9c, 0xb4,
+	0x73, 0x81, 0x6a, 0xa2, 0x9f, 0x01, 0xf8, 0x95, 0x1c, 0x27, 0xdb, 0xac, 0x57, 0x44, 0xbf, 0x80,
+	0xbc, 0xed, 0x52, 0xc8, 0xe4, 0xb8, 0x05, 0xac, 0x52, 0x10, 0x0a, 0xfc, 0x0b, 0xb8, 0xc4, 0x80,
+	0xbd, 0x2e, 0x4d, 0xa1, 0xc7, 0x78, 0x30, 0x19, 0xc1, 0x23, 0x0e, 0x43, 0xc1, 0xbd, 0x8a, 0xb2,
+	0xdb, 0x5e, 0x48, 0x8f, 0x5b, 0x51, 0x76, 0xc7, 0xd1, 0x47, 0x30, 0xef, 0xe2, 0x85, 0x4e, 0xdb,
+	0xcc, 0xe8, 0xb8, 0x88, 0xe3, 0x06, 0x8f, 0xdc, 0xb3, 0x62, 0x9a, 0x8c, 0x12, 0xd3, 0xaf, 0x12,
+	0x90, 0xdf, 0x61, 0x8f, 0x24, 0x93, 0x53, 0xf8, 0xa1, 0x15, 0xfa, 0x1e, 0x5a, 0x5f, 0x6d, 0x89,
+	0xf3, 0xd4, 0x26, 0x5e, 0xa8, 0xda, 0x92, 0x2f, 0xa5, 0xb6, 0xb3, 0x85, 0x48, 0x45, 0x15, 0xe2,
+	0xb9, 0x08, 0xf9, 0x9f, 0x62, 0x03, 0x13, 0x9d, 0x38, 0x85, 0xc0, 0xce, 0xd1, 0xd9, 0xa5, 0xe3,
+	0x24, 0x2d, 0x42, 0x6e, 0x6b, 0x29, 0xf2, 0xe8, 0x64, 0x13, 0xe7, 0x4e, 0xd2, 0x21, 0xa7, 0x70,
+	0x07, 0x74, 0x03, 0x66, 0x0c, 0xfc, 0x89, 0xed, 0x46, 0x74, 0x0a, 0x99, 0x60, 0x31, 0x9d, 0x65,
+	0x1e, 0x72, 0x5f, 0x73, 0x26, 0x44, 0x6a, 0x87, 0xe9, 0xf9, 0xeb, 0x98, 0x89, 0xd4, 0x2c, 0xef,
+	0xac, 0xb2, 0x43, 0x79, 0x5f, 0x43, 0x3f, 0x81, 0xc9, 0xc0, 0x81, 0x20, 0x16, 0x73, 0x5b, 0x57,
+	0x22, 0xa9, 0x70, 0x5c, 0xce, 0xc5, 0xf3, 0x41, 0x6f, 0x43, 0x86, 0x05, 0x70, 0x32, 0x17, 0x07,
+	0x66, 0xc2, 0xe2, 0x71, 0x6f, 0xd7, 0x03, 0xdd, 0x82, 0x14, 0x71, 0x74, 0x41, 0xe5, 0x9e, 0xdb,
+	0x92, 0x22, 0x5d, 0xa9, 0x72, 0xb8, 0x27, 0x33, 0x47, 0x7b, 0x90, 0xa3, 0xd2, 0xa8, 0x31, 0xef,
+	0x0c, 0x0d, 0x7c, 0x2d, 0xd2, 0xdb, 0x3f, 0xcb, 0x38, 0x04, 0x68, 0xde, 0x0a, 0x3a, 0x80, 0x29,
+	0x57, 0x8e, 0x0c, 0x69, 0x92, 0x22, 0x45, 0xf7, 0xb1, 0xa0, 0x90, 0x39, 0x56, 0xbe, 0x1e, 0x58,
+	0x93, 0xff, 0x91, 0x80, 0xec, 0x3d, 0xd2, 0xac, 0x52, 0x2f, 0x7f, 0xb6, 0x10, 0xc6, 0x98, 0x2d,
+	0x12, 0x63, 0xcf, 0xbb, 0xe2, 0xc5, 0xce, 0x09, 0xc9, 0xf8, 0x73, 0x42, 0x6a, 0xe0, 0x9c, 0xe0,
+	0x3d, 0xd6, 0xe9, 0xc1, 0x0d, 0x3c, 0xd3, 0x77, 0x16, 0xdc, 0x81, 0xcf, 0xbe, 0xfd, 0x62, 0x8d,
+	0xd5, 0x46, 0xee, 0xc2, 0x9c, 0x57, 0x58, 0x05, 0x93, 0xae, 0x69, 0x10, 0xec, 0xf8, 0x07, 0x1e,
+	0x01, 0x36, 0xd4, 0x65, 0x2d, 0x4f, 0xfe, 0x3f, 0x82, 0x0c, 0xbf, 0xa0, 0xd5, 0x8c, 0xa7, 0x6b,
+	0xd7, 0x45, 0xfe, 0xad, 0x08, 0x33, 0xf7, 0x48, 0xf3, 0x2e, 0x1d, 0x45, 0xf8, 0xf4, 0xf8, 0xaa,
+	0xee, 0x68, 0x60, 0x5a, 0x14, 0xc7, 0x9c, 0x16, 0x93, 0x17, 0xab, 0x82, 0x54, 0x7c, 0x15, 0xa4,
+	0x87, 0xab, 0x20, 0x33, 0x58, 0x05, 0x93, 0xe7, 0xa9, 0xe0, 0x63, 0x58, 0xe8, 0xbb, 0x25, 0x9e,
+	0x16, 0x96, 0x20, 0xeb, 0x1f, 0x73, 0x4c, 0x0a, 0x93, 0xd8, 0x3d, 0xe2, 0x6e, 0x43, 0x9a, 0xfd,
+	0xe6, 0x42, 0x88, 0x71, 0x42, 0x71, 0x07, 0xd9, 0x80, 0xd9, 0x7b, 0xa4, 0xa9, 0xe0, 0x36, 0x56,
+	0x89, 0x2b, 0x83, 0x9b, 0x90, 0x26, 0xd8, 0xd0, 0x62, 0xe8, 0x80, 0xdb, 0x85, 0xd9, 0x25, 0xc2,
+	0xec, 0xee, 0xe4, 0x9c, 0x0c, 0xb9, 0xa5, 0x6c, 0x43, 0xa1, 0x3f, 0x5e, 0x5c, 0xbd, 0xbf, 0x44,
+	0x96, 0x1d, 0xaa, 0x75, 0x05, 0x3f, 0xe8, 0x19, 0xda, 0x2b, 0x48, 0xf2, 0x08, 0x16, 0xfa, 0xc2,
+	0x79, 0x39, 0xfa, 0x49, 0x08, 0xa3, 0x26, 0xf1, 0x7b, 0x81, 0x66, 0x71, 0xdc, 0xd5, 0x54, 0x1b,
+	0xf3, 0x4f, 0x35, 0xb7, 0x20, 0xab, 0xf6, 0xec, 0x96, 0x69, 0xe9, 0xf6, 0xc9, 0xd0, 0x44, 0x7c,
+	0xd3, 0x40, 0x77, 0x4e, 0x8c, 0xd8, 0x9d, 0xef, 0x4c, 0x3b, 0x99, 0xfa, 0x50, 0xf2, 0x22, 0x2c,
+	0xf4, 0xb1, 0x72, 0x93, 0x95, 0xe7, 0x01, 0xbd, 0xd7, 0xc3, 0xd6, 0x89, 0xbb, 0xfc, 0x71, 0x0f,
+	0x13, 0x5b, 0x3e, 0x84, 0x4b, 0xa1, 0x55, 0xbf, 0x32, 0x63, 0x0e, 0x0c, 0xf2, 0x0f, 0x39, 0x22,
+	0x3f, 0xea, 0x78, 0xa0, 0x21, 0x7a, 0x92, 0x8f, 0x60, 0x3e, 0xec, 0xc5, 0x89, 0x04, 0xce, 0x55,
+	0x61, 0xf4, 0x73, 0x75, 0x93, 0xe7, 0xec, 0xde, 0x77, 0x46, 0xe5, 0xbc, 0xc7, 0xd7, 0x2b, 0xc8,
+	0xc5, 0x49, 0xe5, 0x12, 0xcc, 0x51, 0x44, 0xda, 0xb6, 0xdd, 0xba, 0x1f, 0x00, 0x0a, 0x2e, 0xf2,
+	0x28, 0xde, 0x84, 0x22, 0x8c, 0x34, 0xa1, 0xc8, 0x25, 0xb8, 0x4c, 0xd1, 0xfc, 0xf1, 0xc3, 0xcd,
+	0x35, 0xf2, 0x8d, 0x4a, 0x7e, 0x1f, 0x16, 0xce, 0xd8, 0x73, 0x0a, 0x6f, 0x87, 0x29, 0xc4, 0x1c,
+	0x73, 0x38, 0x8f, 0x25, 0x58, 0xa4, 0xb8, 0xdb, 0xed, 0xf6, 0x19, 0x2a, 0xf2, 0xcf, 0x41, 0x8a,
+	0xda, 0x3c, 0x1b, 0x57, 0x1c, 0x39, 0xee, 0x6d, 0x28, 0x50, 0xe8, 0xe0, 0xd0, 0x14, 0x10, 0xde,
+	0x39, 0x2f, 0x01, 0xf2, 0x87, 0xb0, 0x18, 0xe1, 0xca, 0x49, 0xfd, 0x38, 0x4c, 0x2a, 0xf6, 0xa4,
+	0xc6, 0x69, 0x5d, 0x85, 0x25, 0x37, 0xe3, 0x08, 0x66, 0xf2, 0x47, 0x70, 0x25, 0x7a, 0xfb, 0x42,
+	0xa2, 0xaf, 0x9d, 0x42, 0x3e, 0xf8, 0x31, 0x04, 0x5d, 0x85, 0xc5, 0x4a, 0xf5, 0xae, 0xf2, 0xee,
+	0x07, 0xb5, 0xea, 0xd1, 0xf6, 0xd1, 0x71, 0xb5, 0x76, 0x7c, 0xbf, 0x7a, 0x58, 0xb9, 0xbb, 0xbf,
+	0xb7, 0x5f, 0xd9, 0x9d, 0x9d, 0x40, 0x97, 0x01, 0x85, 0xb7, 0xdf, 0x3d, 0xac, 0xdc, 0x9f, 0x15,
+	0x90, 0x04, 0x97, 0xc3, 0xeb, 0x4a, 0xe5, 0xa0, 0xb2, 0x5d, 0xad, 0xec, 0xce, 0x26, 0xa2, 0xf6,
+	0xf6, 0x8e, 0xef, 0xef, 0x56, 0x76, 0x67, 0xc5, 0xad, 0xff, 0x8a, 0x20, 0xde, 0x23, 0x4d, 0x74,
+	0x08, 0x69, 0x3e, 0xa3, 0x2e, 0x47, 0x26, 0xe0, 0x8d, 0x5a, 0xd2, 0x8d, 0xf3, 0xf7, 0xbd, 0xba,
+	0xd4, 0x21, 0x1f, 0x9a, 0x94, 0x56, 0x07, 0xf9, 0x05, 0xad, 0xa4, 0xf5, 0x38, 0x56, 0x5e, 0x0c,
+	0x0c, 0x53, 0xe1, 0x3e, 0x7c, 0x7d, 0x90, 0x7b, 0xc8, 0x4c, 0xda, 0x88, 0x65, 0x16, 0x4c, 0x25,
+	0xd4, 0x08, 0x57, 0x07, 0xbb, 0xfb, 0x56, 0xd2, 0x7a, 0x1c, 0xab, 0x60, 0x8c, 0x50, 0x9b, 0x1a,
+	0x18, 0x23, 0x68, 0x25, 0xad, 0xc7, 0xb1, 0x72, 0x63, 0x48, 0xa9, 0x4f, 0xbf, 0xfd, 0x62, 0x4d,
+	0xd8, 0x7a, 0x96, 0x85, 0x14, 0x95, 0x34, 0xfa, 0x54, 0xf0, 0xfe, 0xc1, 0x78, 0x3d, 0x12, 0xe9,
+	0x6c, 0x2f, 0x92, 0x8a, 0xc3, 0x0d, 0x79, 0x2f, 0xfb, 0xfe, 0x67, 0x7f, 0xff, 0xcf, 0xef, 0x12,
+	0x57, 0xd1, 0x52, 0x39, 0xea, 0xbf, 0x1c, 0xfe, 0xe6, 0xfa, 0xb9, 0xe0, 0xff, 0x3d, 0x70, 0x0e,
+	0x74, 0xb8, 0x4f, 0x49, 0x6f, 0xc4, 0xb0, 0xe4, 0x2c, 0xb6, 0x28, 0x8b, 0x75, 0xb4, 0x16, 0xc9,
+	0xc2, 0x7d, 0x67, 0x2d, 0x3f, 0xf5, 0xfb, 0xde, 0x29, 0xfa, 0xb5, 0xe0, 0x7d, 0x1e, 0x3e, 0xa7,
+	0x2e, 0xa1, 0x7e, 0x25, 0x15, 0x87, 0x1b, 0x72, 0x46, 0x37, 0x29, 0xa3, 0x35, 0x54, 0x8c, 0x64,
+	0xc4, 0xdf, 0x83, 0xcb, 0x4f, 0xbd, 0xee, 0x77, 0x8a, 0x7e, 0xe9, 0x7e, 0xb7, 0xbc, 0x31, 0x38,
+	0x48, 0xf0, 0xd0, 0x92, 0x5e, 0x1f, 0x6a, 0xc7, 0xb9, 0xc8, 0x94, 0xcb, 0x15, 0x24, 0x45, 0x72,
+	0x61, 0x6f, 0xd6, 0x7f, 0x10, 0x42, 0x9f, 0xff, 0xde, 0x1c, 0x8c, 0x7d, 0xa6, 0x9d, 0x48, 0xeb,
+	0xf1, 0x8c, 0x63, 0x55, 0x86, 0x76, 0xc5, 0x0d, 0xca, 0xa9, 0xfc, 0x94, 0x5e, 0x9c, 0xa2, 0x3f,
+	0x0a, 0x30, 0x15, 0x6a, 0x55, 0xa8, 0x34, 0x38, 0x62, 0x54, 0xc3, 0x93, 0xca, 0xb1, 0xed, 0x39,
+	0xc9, 0x22, 0x25, 0x29, 0xa3, 0x95, 0x61, 0x24, 0xd1, 0x5f, 0x84, 0xbe, 0x4f, 0x5d, 0x1b, 0x83,
+	0x63, 0x45, 0xb4, 0x1e, 0xa9, 0x14, 0xd7, 0x9c, 0x33, 0x7b, 0x8b, 0x32, 0xdb, 0x44, 0xe5, 0x48,
+	0x66, 0xbc, 0x9b, 0xba, 0x05, 0xf4, 0xdb, 0xed, 0x29, 0xfa, 0x93, 0x00, 0x33, 0x7d, 0xfd, 0x0d,
+	0xdd, 0x3c, 0xb7, 0x2e, 0x51, 0x74, 0x37, 0x47, 0xf0, 0xe0, 0x8c, 0xd7, 0x28, 0xe3, 0x55, 0x24,
+	0x0f, 0x67, 0xbc, 0xf3, 0xde, 0x97, 0xcf, 0x97, 0x85, 0xaf, 0x9e, 0x2f, 0x0b, 0xff, 0x7e, 0xbe,
+	0x2c, 0xfc, 0xe6, 0xc5, 0xf2, 0xc4, 0x57, 0x2f, 0x96, 0x27, 0xfe, 0xf9, 0x62, 0x79, 0xe2, 0xc3,
+	0xb7, 0x9a, 0xba, 0xdd, 0xea, 0xd5, 0x4b, 0x0d, 0xb3, 0xc3, 0x70, 0x36, 0x0c, 0x6c, 0x3f, 0x36,
+	0xad, 0x87, 0x1c, 0xb5, 0xd1, 0x52, 0x75, 0xa3, 0xfc, 0x49, 0x10, 0xdd, 0x3e, 0xe9, 0x62, 0x52,
+	0x4f, 0xd3, 0x3f, 0x72, 0x7f, 0xf0, 0xff, 0x01, 0x00, 0xa9, 0xe6, 0xb2, 0x5c, 0x6d, 0x1e, 0x00,
+	0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -2022,6 +2311,8 @@ type QueryClient interface {
 	Stats(ctx context.Context, in *QueryStatsRequest, opts ...grpc.CallOption) (*QueryStatsResponse, error)
 	DenomStats(ctx context.Context, in *QueryDenomStatsRequest, opts ...grpc.CallOption) (*QueryDenomStatsResponse, error)
 	AllDenomStats(ctx context.Context, in *QueryAllDenomStatsRequest, opts ...grpc.CallOption) (*QueryAllDenomStatsResponse, error)
+	BuilderStats(ctx context.Context, in *QueryBuilderStatsRequest, opts ...grpc.CallOption) (*QueryBuilderStatsResponse, error)
+	AllBuilderStats(ctx context.Context, in *QueryAllBuilderStatsRequest, opts ...grpc.CallOption) (*QueryAllBuilderStatsResponse, error)
 }
 
 type queryClient struct {
@@ -2086,6 +2377,24 @@ func (c *queryClient) AllDenomStats(ctx context.Context, in *QueryAllDenomStatsR
 	return out, nil
 }
 
+func (c *queryClient) BuilderStats(ctx context.Context, in *QueryBuilderStatsRequest, opts ...grpc.CallOption) (*QueryBuilderStatsResponse, error) {
+	out := new(QueryBuilderStatsResponse)
+	err := c.cc.Invoke(ctx, "/zabra.settlement.v1.Query/BuilderStats", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) AllBuilderStats(ctx context.Context, in *QueryAllBuilderStatsRequest, opts ...grpc.CallOption) (*QueryAllBuilderStatsResponse, error) {
+	out := new(QueryAllBuilderStatsResponse)
+	err := c.cc.Invoke(ctx, "/zabra.settlement.v1.Query/AllBuilderStats", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 type QueryServer interface {
 	Params(context.Context, *QueryParamsRequest) (*QueryParamsResponse, error)
@@ -2094,6 +2403,8 @@ type QueryServer interface {
 	Stats(context.Context, *QueryStatsRequest) (*QueryStatsResponse, error)
 	DenomStats(context.Context, *QueryDenomStatsRequest) (*QueryDenomStatsResponse, error)
 	AllDenomStats(context.Context, *QueryAllDenomStatsRequest) (*QueryAllDenomStatsResponse, error)
+	BuilderStats(context.Context, *QueryBuilderStatsRequest) (*QueryBuilderStatsResponse, error)
+	AllBuilderStats(context.Context, *QueryAllBuilderStatsRequest) (*QueryAllBuilderStatsResponse, error)
 }
 
 // UnimplementedQueryServer can be embedded to have forward compatible implementations.
@@ -2117,6 +2428,12 @@ func (*UnimplementedQueryServer) DenomStats(ctx context.Context, req *QueryDenom
 }
 func (*UnimplementedQueryServer) AllDenomStats(ctx context.Context, req *QueryAllDenomStatsRequest) (*QueryAllDenomStatsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method AllDenomStats not implemented")
+}
+func (*UnimplementedQueryServer) BuilderStats(ctx context.Context, req *QueryBuilderStatsRequest) (*QueryBuilderStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BuilderStats not implemented")
+}
+func (*UnimplementedQueryServer) AllBuilderStats(ctx context.Context, req *QueryAllBuilderStatsRequest) (*QueryAllBuilderStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AllBuilderStats not implemented")
 }
 
 func RegisterQueryServer(s grpc1.Server, srv QueryServer) {
@@ -2231,6 +2548,42 @@ func _Query_AllDenomStats_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_BuilderStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryBuilderStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).BuilderStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/zabra.settlement.v1.Query/BuilderStats",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).BuilderStats(ctx, req.(*QueryBuilderStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_AllBuilderStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryAllBuilderStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).AllBuilderStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/zabra.settlement.v1.Query/AllBuilderStats",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).AllBuilderStats(ctx, req.(*QueryAllBuilderStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Query_serviceDesc = _Query_serviceDesc
 var _Query_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "zabra.settlement.v1.Query",
@@ -2259,6 +2612,14 @@ var _Query_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "AllDenomStats",
 			Handler:    _Query_AllDenomStats_Handler,
+		},
+		{
+			MethodName: "BuilderStats",
+			Handler:    _Query_BuilderStats_Handler,
+		},
+		{
+			MethodName: "AllBuilderStats",
+			Handler:    _Query_AllBuilderStats_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -2349,6 +2710,13 @@ func (m *Receipt) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if len(m.BuilderId) > 0 {
+		i -= len(m.BuilderId)
+		copy(dAtA[i:], m.BuilderId)
+		i = encodeVarintSettlement(dAtA, i, uint64(len(m.BuilderId)))
+		i--
+		dAtA[i] = 0x6a
+	}
 	{
 		size := m.BuybackRouted.Size()
 		i -= size
@@ -2465,6 +2833,13 @@ func (m *Escrow) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if len(m.BuilderId) > 0 {
+		i -= len(m.BuilderId)
+		copy(dAtA[i:], m.BuilderId)
+		i = encodeVarintSettlement(dAtA, i, uint64(len(m.BuilderId)))
+		i--
+		dAtA[i] = 0x5a
+	}
 	if len(m.Denom) > 0 {
 		i -= len(m.Denom)
 		copy(dAtA[i:], m.Denom)
@@ -2686,6 +3061,68 @@ func (m *DenomStats) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *BuilderStats) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *BuilderStats) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *BuilderStats) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.TotalReceipts != 0 {
+		i = encodeVarintSettlement(dAtA, i, uint64(m.TotalReceipts))
+		i--
+		dAtA[i] = 0x28
+	}
+	{
+		size := m.TotalFees.Size()
+		i -= size
+		if _, err := m.TotalFees.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintSettlement(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x22
+	{
+		size := m.TotalVolume.Size()
+		i -= size
+		if _, err := m.TotalVolume.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintSettlement(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x1a
+	if len(m.Denom) > 0 {
+		i -= len(m.Denom)
+		copy(dAtA[i:], m.Denom)
+		i = encodeVarintSettlement(dAtA, i, uint64(len(m.Denom)))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.BuilderId) > 0 {
+		i -= len(m.BuilderId)
+		copy(dAtA[i:], m.BuilderId)
+		i = encodeVarintSettlement(dAtA, i, uint64(len(m.BuilderId)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *GenesisState) Marshal() (dAtA []byte, err error) {
 	size := m.Size()
 	dAtA = make([]byte, size)
@@ -2706,6 +3143,20 @@ func (m *GenesisState) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if len(m.BuilderStats) > 0 {
+		for iNdEx := len(m.BuilderStats) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.BuilderStats[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintSettlement(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x42
+		}
+	}
 	if len(m.DenomStats) > 0 {
 		for iNdEx := len(m.DenomStats) - 1; iNdEx >= 0; iNdEx-- {
 			{
@@ -2801,6 +3252,13 @@ func (m *MsgSettle) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if len(m.BuilderId) > 0 {
+		i -= len(m.BuilderId)
+		copy(dAtA[i:], m.BuilderId)
+		i = encodeVarintSettlement(dAtA, i, uint64(len(m.BuilderId)))
+		i--
+		dAtA[i] = 0x3a
+	}
 	if len(m.Denom) > 0 {
 		i -= len(m.Denom)
 		copy(dAtA[i:], m.Denom)
@@ -2905,6 +3363,13 @@ func (m *MsgCreateEscrow) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if len(m.BuilderId) > 0 {
+		i -= len(m.BuilderId)
+		copy(dAtA[i:], m.BuilderId)
+		i = encodeVarintSettlement(dAtA, i, uint64(len(m.BuilderId)))
+		i--
+		dAtA[i] = 0x42
+	}
 	if len(m.Denom) > 0 {
 		i -= len(m.Denom)
 		copy(dAtA[i:], m.Denom)
@@ -3557,6 +4022,133 @@ func (m *QueryAllDenomStatsResponse) MarshalToSizedBuffer(dAtA []byte) (int, err
 	return len(dAtA) - i, nil
 }
 
+func (m *QueryBuilderStatsRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryBuilderStatsRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryBuilderStatsRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.BuilderId) > 0 {
+		i -= len(m.BuilderId)
+		copy(dAtA[i:], m.BuilderId)
+		i = encodeVarintSettlement(dAtA, i, uint64(len(m.BuilderId)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryBuilderStatsResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryBuilderStatsResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryBuilderStatsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Stats) > 0 {
+		for iNdEx := len(m.Stats) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Stats[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintSettlement(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAllBuilderStatsRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAllBuilderStatsRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAllBuilderStatsRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAllBuilderStatsResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAllBuilderStatsResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAllBuilderStatsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Stats) > 0 {
+		for iNdEx := len(m.Stats) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Stats[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintSettlement(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0xa
+		}
+	}
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintSettlement(dAtA []byte, offset int, v uint64) int {
 	offset -= sovSettlement(v)
 	base := offset
@@ -3644,6 +4236,10 @@ func (m *Receipt) Size() (n int) {
 	}
 	l = m.BuybackRouted.Size()
 	n += 1 + l + sovSettlement(uint64(l))
+	l = len(m.BuilderId)
+	if l > 0 {
+		n += 1 + l + sovSettlement(uint64(l))
+	}
 	return n
 }
 
@@ -3684,6 +4280,10 @@ func (m *Escrow) Size() (n int) {
 		n += 1 + sovSettlement(uint64(m.CreatedAtHeight))
 	}
 	l = len(m.Denom)
+	if l > 0 {
+		n += 1 + l + sovSettlement(uint64(l))
+	}
+	l = len(m.BuilderId)
 	if l > 0 {
 		n += 1 + l + sovSettlement(uint64(l))
 	}
@@ -3736,6 +4336,30 @@ func (m *DenomStats) Size() (n int) {
 	return n
 }
 
+func (m *BuilderStats) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.BuilderId)
+	if l > 0 {
+		n += 1 + l + sovSettlement(uint64(l))
+	}
+	l = len(m.Denom)
+	if l > 0 {
+		n += 1 + l + sovSettlement(uint64(l))
+	}
+	l = m.TotalVolume.Size()
+	n += 1 + l + sovSettlement(uint64(l))
+	l = m.TotalFees.Size()
+	n += 1 + l + sovSettlement(uint64(l))
+	if m.TotalReceipts != 0 {
+		n += 1 + sovSettlement(uint64(m.TotalReceipts))
+	}
+	return n
+}
+
 func (m *GenesisState) Size() (n int) {
 	if m == nil {
 		return 0
@@ -3770,6 +4394,12 @@ func (m *GenesisState) Size() (n int) {
 			n += 1 + l + sovSettlement(uint64(l))
 		}
 	}
+	if len(m.BuilderStats) > 0 {
+		for _, e := range m.BuilderStats {
+			l = e.Size()
+			n += 1 + l + sovSettlement(uint64(l))
+		}
+	}
 	return n
 }
 
@@ -3797,6 +4427,10 @@ func (m *MsgSettle) Size() (n int) {
 		n += 1 + sovSettlement(uint64(m.DisclosureRecordId))
 	}
 	l = len(m.Denom)
+	if l > 0 {
+		n += 1 + l + sovSettlement(uint64(l))
+	}
+	l = len(m.BuilderId)
 	if l > 0 {
 		n += 1 + l + sovSettlement(uint64(l))
 	}
@@ -3845,6 +4479,10 @@ func (m *MsgCreateEscrow) Size() (n int) {
 		n += 1 + sovSettlement(uint64(m.DisclosureRecordId))
 	}
 	l = len(m.Denom)
+	if l > 0 {
+		n += 1 + l + sovSettlement(uint64(l))
+	}
+	l = len(m.BuilderId)
 	if l > 0 {
 		n += 1 + l + sovSettlement(uint64(l))
 	}
@@ -4066,6 +4704,58 @@ func (m *QueryAllDenomStatsRequest) Size() (n int) {
 }
 
 func (m *QueryAllDenomStatsResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Stats) > 0 {
+		for _, e := range m.Stats {
+			l = e.Size()
+			n += 1 + l + sovSettlement(uint64(l))
+		}
+	}
+	return n
+}
+
+func (m *QueryBuilderStatsRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.BuilderId)
+	if l > 0 {
+		n += 1 + l + sovSettlement(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryBuilderStatsResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if len(m.Stats) > 0 {
+		for _, e := range m.Stats {
+			l = e.Size()
+			n += 1 + l + sovSettlement(uint64(l))
+		}
+	}
+	return n
+}
+
+func (m *QueryAllBuilderStatsRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *QueryAllBuilderStatsResponse) Size() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -4665,6 +5355,38 @@ func (m *Receipt) Unmarshal(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 13:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.BuilderId = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skipSettlement(dAtA[iNdEx:])
@@ -4984,6 +5706,38 @@ func (m *Escrow) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			m.Denom = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 11:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.BuilderId = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
@@ -5482,6 +6236,207 @@ func (m *DenomStats) Unmarshal(dAtA []byte) error {
 	}
 	return nil
 }
+func (m *BuilderStats) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowSettlement
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: BuilderStats: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: BuilderStats: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.BuilderId = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Denom", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Denom = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TotalVolume", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.TotalVolume.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TotalFees", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.TotalFees.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field TotalReceipts", wireType)
+			}
+			m.TotalReceipts = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.TotalReceipts |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := skipSettlement(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
 func (m *GenesisState) Unmarshal(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -5717,6 +6672,40 @@ func (m *GenesisState) Unmarshal(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderStats", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.BuilderStats = append(m.BuilderStats, BuilderStats{})
+			if err := m.BuilderStats[len(m.BuilderStats)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := skipSettlement(dAtA[iNdEx:])
@@ -5947,6 +6936,38 @@ func (m *MsgSettle) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			m.Denom = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 7:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.BuilderId = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
@@ -6312,6 +7333,38 @@ func (m *MsgCreateEscrow) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			m.Denom = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 8:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.BuilderId = string(dAtA[iNdEx:postIndex])
 			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
@@ -7832,6 +8885,306 @@ func (m *QueryAllDenomStatsResponse) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			m.Stats = append(m.Stats, DenomStats{})
+			if err := m.Stats[len(m.Stats)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipSettlement(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryBuilderStatsRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowSettlement
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryBuilderStatsRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryBuilderStatsRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field BuilderId", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.BuilderId = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipSettlement(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryBuilderStatsResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowSettlement
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryBuilderStatsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryBuilderStatsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Stats", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Stats = append(m.Stats, BuilderStats{})
+			if err := m.Stats[len(m.Stats)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipSettlement(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAllBuilderStatsRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowSettlement
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAllBuilderStatsRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAllBuilderStatsRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipSettlement(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAllBuilderStatsResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowSettlement
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAllBuilderStatsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAllBuilderStatsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Stats", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowSettlement
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthSettlement
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Stats = append(m.Stats, BuilderStats{})
 			if err := m.Stats[len(m.Stats)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
