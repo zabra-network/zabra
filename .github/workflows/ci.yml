@@ -40,10 +40,17 @@ jobs:
         with:
           go-version: "1.26"
           cache-dependency-path: chain/go.sum
-      - name: Build libzabra_stark.a
-        working-directory: crypto/zabra-stark
-        run: cargo build --release
-      - name: Run Go unit tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - name: Build libzabra_stark.a and zabra-stark-cli
+        run: |
+          mkdir -p build
+          (cd crypto/zabra-stark && cargo build --release)
+          cp crypto/zabra-stark/target/release/zabra-stark-cli build/zabra-stark-cli
+      - name: Run Go unit tests (incl. CGO STARK verifier & x/confidential)
         working-directory: chain
         env:
           CGO_ENABLED: "1"
@@ -53,6 +60,10 @@ jobs:
         env:
           CGO_ENABLED: "1"
         run: go build -o ../build/zabrad ./cmd/zabrad
+      - name: Run Go <-> TypeScript PQ wire interop test
+        run: |
+          (cd sdk && npm ci)
+          ./scripts/test_pq_interop.sh
 
   programs-and-lean4:
     name: Rust Programs & Lean 4 Proofs
@@ -62,6 +73,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+      - name: Gate 0 — verify forbid(unsafe_code) in pure cores
+        run: |
+          for p in zabra-escrow zabra-vault zabra-token zabra-nft zabra-amm; do
+            grep -q '#!\[forbid(unsafe_code)\]' "programs/${p}/core/src/lib.rs"
+          done
       - name: Test all 5 pure-core Rust crates
         run: |
           for p in zabra-escrow zabra-vault zabra-token zabra-nft zabra-amm; do
