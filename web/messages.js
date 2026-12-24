@@ -106,7 +106,7 @@ export function describe(m, trusted = {}) {
   const v = m.value ?? m;
   switch (type.split("/").pop()) {
     case "zabra.settlement.v1.MsgSettle":
-      return { title: `Pay ${money(v.amount_uzbr, v.denom || "uzbr")}`, lines: [["To", v.recipient], ["Payment fee", "Taken out of this amount"]] };
+      return { title: `Commercial settlement: ${money(v.amount_uzbr, v.denom || "uzbr")}`, lines: [["To", v.recipient], ["Settlement fee", "Taken out of this amount (0.5% default)"]] };
     case "cosmos.bank.v1beta1.MsgSend":
       return { title: `Send ${coins(v.amount)}`, lines: [["To", v.to_address]] };
     case "zabra.confidential.v1.MsgShield":
