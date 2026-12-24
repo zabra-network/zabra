@@ -174,11 +174,23 @@ echo "PASS [6b/14 Fee Split Verified]: merchant=+${MERCH_DELTA}, treasury=+${TRE
 TX_OVER="$(tx_broadcast settlement settle "${MERCHANT}" 6000000 --from agent)"
 assert_tx_fail "6c/14 Over-limit agent spend rejected" "${TX_OVER}"
 
-echo "==> [7/14] Testing x/kya kill switch (revoke-agent)..."
+# Ordinary x/bank MsgSend MUST also enforce x/kya caps (zero bypass!)
+assert_tx_fail "6d/14 Ordinary bank send over agent cap rejected" "$(tx_broadcast bank send "${AGENT}" "${MERCHANT}" 6000000uzbr --from agent)"
+assert_tx_ok "6e/14 Ordinary bank send within agent cap (1 ZBR)" "$(tx_broadcast bank send "${AGENT}" "${MERCHANT}" 1000000uzbr --from agent)"
+
+echo "==> [7/14] Testing x/kya kill switch (revoke-agent) & strict PQ-only account keys..."
 TX_REV="$(tx_broadcast kya revoke-agent "${AGENT}" --from alice)"
 assert_tx_ok "7a/14 Revoke AI agent" "${TX_REV}"
 TX_AFTER_REV="$(tx_broadcast settlement settle "${MERCHANT}" 1000000 --from agent)"
-assert_tx_fail "7b/14 Revoked agent spend rejected" "${TX_AFTER_REV}"
+assert_tx_fail "7b/14 Revoked agent settlement rejected" "${TX_AFTER_REV}"
+assert_tx_fail "7c/14 Revoked agent ordinary bank send rejected" "$(tx_broadcast bank send "${AGENT}" "${MERCHANT}" 1000000uzbr --from agent)"
+
+# Verify classical secp256k1 account keys are rejected at AnteHandler CheckTx
+"${BINARY}" keys delete legacy_secp --keyring-backend test --home "${NODE0_HOME}" -y >/dev/null 2>&1 || true
+"${BINARY}" keys add legacy_secp --key-type secp256k1 --keyring-backend test --home "${NODE0_HOME}" >/dev/null 2>&1
+LEGACY_ADDR="$("${BINARY}" keys show legacy_secp -a --keyring-backend test --home "${NODE0_HOME}")"
+assert_tx_ok "7d/14 Fund legacy secp256k1 address" "$(tx_broadcast bank send "${ALICE}" "${LEGACY_ADDR}" 1000000uzbr --from alice)"
+assert_tx_fail "7e/14 Classical secp256k1 account tx rejected" "$(tx_broadcast bank send "${LEGACY_ADDR}" "${MERCHANT}" 100000uzbr --from legacy_secp)"
 
 echo "==> [8/14] Verifying Zabra Programs (CosmWasm) CLI query..."
 APP_RES="$("${BINARY}" query program list-code --node "${RPC0}" -o json)"

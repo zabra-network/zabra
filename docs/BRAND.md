@@ -7,7 +7,7 @@ The live guidelines, with downloads, are at [`web/brand.html`](../web/brand.html
 
 ## The idea
 
-Stripes hide, and stripes reveal. A zebra's stripes keep one animal private inside the herd, and no two sets are alike. Zabra works the same way: confidential by default, provable when you choose. The mark, the artwork, and the product UI all come from that stripe.
+Stripes hide, and stripes reveal. A zebra's stripes keep one animal private inside the herd, and no two sets are alike. Zabra works the same way: confidential on demand, provable when you choose. The mark, the artwork, and the product UI all come from that stripe.
 
 ## Mark
 
@@ -21,6 +21,8 @@ A solid block cut by two tapering stripes. What is left between them reads as a 
 | [`zabra-app-icon.svg`](../web/assets/zabra-app-icon.svg) | App icon and avatars |
 | [`favicon.svg`](../web/assets/favicon.svg) | Browser tab |
 | [`og-card.png`](../web/assets/og-card.png) | Social card, 1200 × 630 |
+| [`x-profile.png`](../web/assets/x-profile.png) | X profile picture, 400 × 400 (source: `x-profile.svg`) |
+| [`x-banner.png`](../web/assets/x-banner.png) | X banner, 1500 × 500 (source: `x-banner.svg`) |
 
 - Clear space: half the height of the mark on every side.
 - Smallest size: 16 px for the mark, 80 px wide for the logo.

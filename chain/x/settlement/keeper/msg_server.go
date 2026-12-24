@@ -10,6 +10,7 @@ import (
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
+	kyatypes "github.com/zabra-network/zabra/chain/x/kya/types"
 	"github.com/zabra-network/zabra/chain/x/settlement/types"
 )
 
@@ -68,15 +69,19 @@ func (ms msgServer) Settle(ctx context.Context, msg *types.MsgSettle) (*types.Ms
 
 	netRecipient, fee, staker, treasury, burnSlice := params.ComputeFeeSplit(msg.AmountUzbr)
 
+	bankCtx := ctx
+	if agentBacked {
+		bankCtx = kyatypes.WithSpendAlreadyAuthorized(ctx)
+	}
 	if netRecipient.IsPositive() {
-		if err := ms.k.bankKeeper.SendCoins(ctx, payerAddr, recipientAddr, sdk.NewCoins(sdk.NewCoin(denom, netRecipient))); err != nil {
+		if err := ms.k.bankKeeper.SendCoins(bankCtx, payerAddr, recipientAddr, sdk.NewCoins(sdk.NewCoin(denom, netRecipient))); err != nil {
 			return nil, err
 		}
 	}
 	burned := math.ZeroInt()
 	buyback := math.ZeroInt()
 	if fee.IsPositive() {
-		if err := ms.k.bankKeeper.SendCoinsFromAccountToModule(ctx, payerAddr, types.ModuleName, sdk.NewCoins(sdk.NewCoin(denom, fee))); err != nil {
+		if err := ms.k.bankKeeper.SendCoinsFromAccountToModule(bankCtx, payerAddr, types.ModuleName, sdk.NewCoins(sdk.NewCoin(denom, fee))); err != nil {
 			return nil, err
 		}
 		burned, buyback, err = ms.k.routeFeeSplit(ctx, denom, params.FeeDenom, staker, treasury, burnSlice)
@@ -137,13 +142,18 @@ func (ms msgServer) CreateEscrow(ctx context.Context, msg *types.MsgCreateEscrow
 		return nil, types.ErrDenomNotAllowed.Wrapf("denom %q is not whitelisted for escrow", denom)
 	}
 
+	escrowBankCtx := ctx
 	if ms.k.kyaKeeper != nil {
-		if _, err := ms.k.kyaKeeper.AuthorizeAndRecordSpendDenom(ctx, msg.Payer, denom, msg.AmountUzbr); err != nil {
+		agentBacked, err := ms.k.kyaKeeper.AuthorizeAndRecordSpendDenom(ctx, msg.Payer, denom, msg.AmountUzbr)
+		if err != nil {
 			return nil, err
+		}
+		if agentBacked {
+			escrowBankCtx = kyatypes.WithSpendAlreadyAuthorized(ctx)
 		}
 	}
 
-	if err := ms.k.bankKeeper.SendCoinsFromAccountToModule(ctx, payerAddr, types.ModuleName, sdk.NewCoins(sdk.NewCoin(denom, msg.AmountUzbr))); err != nil {
+	if err := ms.k.bankKeeper.SendCoinsFromAccountToModule(escrowBankCtx, payerAddr, types.ModuleName, sdk.NewCoins(sdk.NewCoin(denom, msg.AmountUzbr))); err != nil {
 		return nil, err
 	}
 
