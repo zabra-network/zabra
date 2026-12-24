@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 48" fill="none" role="img" aria-label="Zabra">
-  <g transform="translate(0, 4) scale(0.625)">
-    <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="#FFFFFF"/>
-    <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="#34D399"/>
-  </g>
-  <text x="52" y="32" fill="#FFFFFF" font-family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif" font-size="23" font-weight="600" letter-spacing="6.5">ZABRA</text>
-</svg>
