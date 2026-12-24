@@ -1,0 +1,154 @@
+# Zabra L1 Public Devnet Stack
+# 4 isolated ML-DSA-65 validators + 1 public RPC/REST sentry + Caddy TLS/CORS + Faucet + Watchtower
+#
+# Run `./deploy/devnet/init_devnet.sh` first to populate ./.devnet/.
+
+services:
+  val0:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: zabra-network/zabrad:devnet
+    restart: unless-stopped
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr", "--block-executor", "block-stm", "--block-stm-workers", "8"]
+    volumes:
+      - ../../.devnet/val0:/zabra
+    networks: [zabra-internal]
+
+  val1:
+    image: zabra-network/zabrad:devnet
+    restart: unless-stopped
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr", "--block-executor", "block-stm", "--block-stm-workers", "8"]
+    volumes:
+      - ../../.devnet/val1:/zabra
+    networks: [zabra-internal]
+
+  val2:
+    image: zabra-network/zabrad:devnet
+    restart: unless-stopped
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr", "--block-executor", "block-stm", "--block-stm-workers", "8"]
+    volumes:
+      - ../../.devnet/val2:/zabra
+    networks: [zabra-internal]
+
+  val3:
+    image: zabra-network/zabrad:devnet
+    restart: unless-stopped
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr", "--block-executor", "block-stm", "--block-stm-workers", "8"]
+    volumes:
+      - ../../.devnet/val3:/zabra
+    networks: [zabra-internal]
+
+  rpc-sentry:
+    image: zabra-network/zabrad:devnet
+    restart: unless-stopped
+    depends_on: [val0, val1, val2, val3]
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr", "--block-executor", "block-stm", "--block-stm-workers", "8"]
+    volumes:
+      - ../../.devnet/rpc-sentry:/zabra
+    ports:
+      - "26656:26656" # Public P2P sentry port for external nodes/indexers
+      - "127.0.0.1:26657:26657"
+      - "127.0.0.1:1317:1317"
+      - "127.0.0.1:9090:9090"
+    networks: [zabra-internal]
+
+  rpc-gateway:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    depends_on: [rpc-sentry]
+    working_dir: /app
+    environment:
+      ZABRA_FREE_RPM: "${ZABRA_FREE_RPM:-60}"
+      ZABRA_FREE_BURST: "${ZABRA_FREE_BURST:-20}"
+      ZABRA_API_KEYS_JSON: "${ZABRA_API_KEYS_JSON:-[]}"
+      ZABRA_ADMIN_TOKEN: "${ZABRA_ADMIN_TOKEN:-}"
+    volumes:
+      - ../../scripts/zabra_rpc_gateway.ts:/app/scripts/zabra_rpc_gateway.ts:ro
+    command:
+      - node
+      - --experimental-strip-types
+      - scripts/zabra_rpc_gateway.ts
+      - --host=0.0.0.0
+      - --port=4700
+      - --rpc=http://rpc-sentry:26657
+      - --rest=http://rpc-sentry:1317
+    networks: [zabra-internal]
+
+  faucet:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    depends_on: [rpc-sentry]
+    working_dir: /app
+    env_file:
+      - ../../.devnet/faucet.env
+    volumes:
+      - ../../sdk:/app/sdk:ro
+      - ../../scripts/zabra_faucet.ts:/app/scripts/zabra_faucet.ts:ro
+    command:
+      - node
+      - --experimental-strip-types
+      - scripts/zabra_faucet.ts
+      - --host=0.0.0.0
+      - --port=4500
+      - --rest=http://rpc-sentry:1317
+      - --rpc=http://rpc-sentry:26657
+    networks: [zabra-internal]
+
+  playground:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    depends_on: [rpc-sentry, faucet]
+    working_dir: /app
+    volumes:
+      - ../../web:/app/web:ro
+      - ../../sdk:/app/sdk:ro
+      - ../../scripts/zabra_playground_server.ts:/app/scripts/zabra_playground_server.ts:ro
+    command:
+      - node
+      - --experimental-strip-types
+      - scripts/zabra_playground_server.ts
+      - --host=0.0.0.0
+      - --port=4600
+      - --rest=http://rpc-sentry:1317
+      - --faucet=http://faucet:4500
+    networks: [zabra-internal]
+
+  watchtower:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    depends_on: [rpc-sentry]
+    working_dir: /app
+    volumes:
+      - ../../sdk:/app/sdk:ro
+      - ../../scripts/zabra_watchtower.ts:/app/scripts/zabra_watchtower.ts:ro
+    command:
+      - node
+      - --experimental-strip-types
+      - scripts/zabra_watchtower.ts
+      - --rest=http://rpc-sentry:1317
+      - --rpc=http://rpc-sentry:26657
+      - --chain-id=zabra-devnet-1
+      - --interval=10000
+    networks: [zabra-internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [rpc-sentry, rpc-gateway, faucet, playground]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [zabra-internal]
+
+networks:
+  zabra-internal:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:

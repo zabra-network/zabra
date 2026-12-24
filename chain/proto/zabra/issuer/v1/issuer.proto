@@ -1,0 +1,213 @@
+syntax = "proto3";
+package zabra.issuer.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/zabra-network/zabra/chain/x/issuer/types";
+
+// Params controls who may register regulated native stablecoins or relayer-backed assets.
+// On mainnet, registrars starts empty (strictly governance-controlled).
+message Params {
+  bool permissionless_register = 1;
+  repeated string registrars = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+// IssuedAsset represents a native x/bank denom managed by a licensed issuer
+// (e.g. Brale, Bridge/Stripe, Paxos, Circle) or a testnet stablecoin relayer.
+message IssuedAsset {
+  string denom = 1;
+  string issuer = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string pauser = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string supply_cap = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_minted = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_burned = 6 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  bool paused = 7;
+  bool freeze_enabled = 8;
+  string metadata_uri = 9;
+  int64 created_at_height = 10;
+}
+
+// FrozenAccount records an account restricted from sending/receiving a specific
+// regulated asset denom (never affects native uzbr or unrelated assets).
+message FrozenAccount {
+  string denom = 1;
+  string address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 3;
+  int64 frozen_at_height = 4;
+}
+
+// GenesisState defines the x/issuer module's genesis state.
+message GenesisState {
+  Params params = 1 [(gogoproto.nullable) = false];
+  repeated IssuedAsset assets = 2 [(gogoproto.nullable) = false];
+  repeated FrozenAccount frozen_accounts = 3 [(gogoproto.nullable) = false];
+}
+
+// Msg defines the x/issuer Msg service.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  rpc RegisterAsset(MsgRegisterAsset) returns (MsgRegisterAssetResponse);
+  rpc Mint(MsgMint) returns (MsgMintResponse);
+  rpc Burn(MsgBurn) returns (MsgBurnResponse);
+  rpc SetPaused(MsgSetPaused) returns (MsgSetPausedResponse);
+  rpc FreezeAccount(MsgFreezeAccount) returns (MsgFreezeAccountResponse);
+  rpc UnfreezeAccount(MsgUnfreezeAccount) returns (MsgUnfreezeAccountResponse);
+  rpc UpdateIssuer(MsgUpdateIssuer) returns (MsgUpdateIssuerResponse);
+}
+
+message MsgRegisterAsset {
+  option (cosmos.msg.v1.signer) = "authority";
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string issuer = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string pauser = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string supply_cap = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  bool freeze_enabled = 6;
+  string metadata_uri = 7;
+}
+
+message MsgRegisterAssetResponse {
+  IssuedAsset asset = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgMint {
+  option (cosmos.msg.v1.signer) = "issuer";
+  string issuer = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string recipient = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string amount = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message MsgMintResponse {
+  IssuedAsset asset = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgBurn {
+  option (cosmos.msg.v1.signer) = "issuer";
+  string issuer = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string amount = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message MsgBurnResponse {
+  IssuedAsset asset = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgSetPaused {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  bool paused = 3;
+}
+
+message MsgSetPausedResponse {
+  IssuedAsset asset = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgFreezeAccount {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 4;
+}
+
+message MsgFreezeAccountResponse {
+  FrozenAccount frozen = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgUnfreezeAccount {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+message MsgUnfreezeAccountResponse {}
+
+message MsgUpdateIssuer {
+  option (cosmos.msg.v1.signer) = "issuer";
+  string issuer = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string new_issuer = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_pauser = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string new_supply_cap = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message MsgUpdateIssuerResponse {
+  IssuedAsset asset = 1 [(gogoproto.nullable) = false];
+}
+
+// Query defines the x/issuer gRPC querier service.
+service Query {
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/zabra/issuer/v1/params";
+  }
+  rpc Asset(QueryAssetRequest) returns (QueryAssetResponse) {
+    option (google.api.http).get = "/zabra/issuer/v1/assets/{denom}";
+  }
+  rpc AllAssets(QueryAllAssetsRequest) returns (QueryAllAssetsResponse) {
+    option (google.api.http).get = "/zabra/issuer/v1/assets";
+  }
+  rpc Frozen(QueryFrozenRequest) returns (QueryFrozenResponse) {
+    option (google.api.http).get = "/zabra/issuer/v1/frozen/{denom}/{address}";
+  }
+}
+
+message QueryParamsRequest {}
+message QueryParamsResponse {
+  Params params = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAssetRequest {
+  string denom = 1;
+}
+message QueryAssetResponse {
+  IssuedAsset asset = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAllAssetsRequest {}
+message QueryAllAssetsResponse {
+  repeated IssuedAsset assets = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryFrozenRequest {
+  string denom = 1;
+  string address = 2;
+}
+message QueryFrozenResponse {
+  bool frozen = 1;
+  FrozenAccount account = 2;
+}

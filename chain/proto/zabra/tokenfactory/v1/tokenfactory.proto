@@ -1,0 +1,190 @@
+syntax = "proto3";
+package zabra.tokenfactory.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/zabra-network/zabra/chain/x/tokenfactory/types";
+
+// Params configures permissionless native token creation on Zabra.
+message Params {
+  string denom_creation_fee = 1 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string fee_denom = 2;
+  string fee_recipient = 3;
+  uint32 max_subdenom_len = 4;
+}
+
+// TokenDenom represents a native x/bank denom created via x/tokenfactory:
+//   factory/<creator>/<subdenom>
+// When admin is empty, minting and metadata mutations are permanently renounced.
+message TokenDenom {
+  string denom = 1;
+  string creator = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string admin = 3;
+  string subdenom = 4;
+  string name = 5;
+  string symbol = 6;
+  uint32 decimals = 7;
+  string description = 8;
+  string metadata_uri = 9;
+  string max_supply = 10 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_minted = 11 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_burned = 12 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  int64 created_at_height = 13;
+}
+
+// GenesisState defines the x/tokenfactory module's genesis state.
+message GenesisState {
+  Params params = 1 [(gogoproto.nullable) = false];
+  repeated TokenDenom denoms = 2 [(gogoproto.nullable) = false];
+}
+
+// Msg defines the x/tokenfactory Msg service.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  rpc CreateDenom(MsgCreateDenom) returns (MsgCreateDenomResponse);
+  rpc Mint(MsgMint) returns (MsgMintResponse);
+  rpc Burn(MsgBurn) returns (MsgBurnResponse);
+  rpc ChangeAdmin(MsgChangeAdmin) returns (MsgChangeAdminResponse);
+  rpc SetMetadata(MsgSetMetadata) returns (MsgSetMetadataResponse);
+}
+
+message MsgCreateDenom {
+  option (cosmos.msg.v1.signer) = "creator";
+  string creator = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string subdenom = 2;
+  string name = 3;
+  string symbol = 4;
+  uint32 decimals = 5;
+  string description = 6;
+  string metadata_uri = 7;
+  string max_supply = 8 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string initial_supply = 9 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message MsgCreateDenomResponse {
+  TokenDenom token_denom = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgMint {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string recipient = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string amount = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message MsgMintResponse {
+  TokenDenom token_denom = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgBurn {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string amount = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message MsgBurnResponse {
+  TokenDenom token_denom = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgChangeAdmin {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string new_admin = 3;
+}
+
+message MsgChangeAdminResponse {
+  TokenDenom token_denom = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgSetMetadata {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+  string name = 3;
+  string symbol = 4;
+  string description = 5;
+  string metadata_uri = 6;
+}
+
+message MsgSetMetadataResponse {
+  TokenDenom token_denom = 1 [(gogoproto.nullable) = false];
+}
+
+// Query defines the x/tokenfactory gRPC querier service.
+service Query {
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/zabra/tokenfactory/v1/params";
+  }
+  rpc Denom(QueryDenomRequest) returns (QueryDenomResponse) {
+    option (google.api.http).get = "/zabra/tokenfactory/v1/denom";
+  }
+  rpc AllDenoms(QueryAllDenomsRequest) returns (QueryAllDenomsResponse) {
+    option (google.api.http).get = "/zabra/tokenfactory/v1/denoms";
+  }
+  rpc DenomsByCreator(QueryDenomsByCreatorRequest) returns (QueryDenomsByCreatorResponse) {
+    option (google.api.http).get = "/zabra/tokenfactory/v1/creators/{creator}/denoms";
+  }
+}
+
+message QueryParamsRequest {}
+message QueryParamsResponse {
+  Params params = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryDenomRequest {
+  string denom = 1;
+}
+message QueryDenomResponse {
+  TokenDenom token_denom = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAllDenomsRequest {}
+message QueryAllDenomsResponse {
+  repeated TokenDenom denoms = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryDenomsByCreatorRequest {
+  string creator = 1;
+}
+message QueryDenomsByCreatorResponse {
+  repeated TokenDenom denoms = 1 [(gogoproto.nullable) = false];
+}

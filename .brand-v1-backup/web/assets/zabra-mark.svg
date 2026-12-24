@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Zabra Mark">
+  <!-- Upper monolith: crisp chamfered top bar descending into 45-degree plane -->
+  <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="currentColor"/>
+  <!-- Lower monolith: rising plane into anchored base (selective-disclosure aperture between planes) -->
+  <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="currentColor" fill-opacity="0.72"/>
+</svg>

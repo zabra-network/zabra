@@ -1,0 +1,211 @@
+syntax = "proto3";
+package zabra.kya.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/zabra-network/zabra/chain/x/kya/types";
+
+// Principal binds a post-quantum ML-DSA-65 account to a unique handle,
+// privacy-preserving attestation commitment (no PII on-chain), and an
+// ML-KEM-768 public key for post-quantum encrypted envelopes and disclosure.
+message Principal {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string handle = 2;
+  string attestation_commitment = 3;
+  bytes kem_pub_key = 4;
+  string metadata_uri = 5;
+  int64 created_at_height = 6;
+}
+
+// DenomLimit defines protocol-enforced per-tx and rolling daily spend caps
+// for a specific denomination (e.g., "uusdc" for USD-budgeted AI agents).
+message DenomLimit {
+  string denom = 1;
+  string max_per_tx = 2 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string daily_spend_limit = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string spent_in_window = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  int64 window_start_height = 5;
+}
+
+// Agent represents an autonomous AI agent authorized by a Principal with
+// protocol-enforced per-tx and daily spend caps, expiry, and kill switch.
+message Agent {
+  string agent_address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string principal = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string label = 3;
+  string max_per_tx_uzbr = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string daily_spend_limit_uzbr = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string spent_in_window_uzbr = 6 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  int64 window_start_height = 7;
+  int64 expires_at_height = 8;
+  bool active = 9;
+  bool require_verified_programs = 10;
+  repeated DenomLimit denom_limits = 11 [(gogoproto.nullable) = false];
+}
+
+// Params holds governance-configurable parameters for x/kya.
+message Params {
+  int64 spend_window_blocks = 1;
+}
+
+// GenesisState defines the x/kya module's genesis state.
+message GenesisState {
+  Params params = 1 [(gogoproto.nullable) = false];
+  repeated Principal principals = 2 [(gogoproto.nullable) = false];
+  repeated Agent agents = 3 [(gogoproto.nullable) = false];
+}
+
+// Msg defines the x/kya Msg service.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  rpc RegisterPrincipal(MsgRegisterPrincipal) returns (MsgRegisterPrincipalResponse);
+  rpc RegisterAgent(MsgRegisterAgent) returns (MsgRegisterAgentResponse);
+  rpc RevokeAgent(MsgRevokeAgent) returns (MsgRevokeAgentResponse);
+  rpc SetAgentDenomLimit(MsgSetAgentDenomLimit) returns (MsgSetAgentDenomLimitResponse);
+}
+
+message MsgRegisterPrincipal {
+  option (cosmos.msg.v1.signer) = "creator";
+  string creator = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string handle = 2;
+  string attestation_commitment = 3;
+  bytes kem_pub_key = 4;
+  string metadata_uri = 5;
+}
+
+message MsgRegisterPrincipalResponse {
+  Principal principal = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgRegisterAgent {
+  option (cosmos.msg.v1.signer) = "principal";
+  string principal = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string agent_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string label = 3;
+  string max_per_tx_uzbr = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string daily_spend_limit_uzbr = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  int64 expires_at_height = 6;
+  bool require_verified_programs = 7;
+  repeated DenomLimit denom_limits = 8 [(gogoproto.nullable) = false];
+}
+
+message MsgRegisterAgentResponse {
+  Agent agent = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgRevokeAgent {
+  option (cosmos.msg.v1.signer) = "principal";
+  string principal = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string agent_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+message MsgRevokeAgentResponse {}
+
+message MsgSetAgentDenomLimit {
+  option (cosmos.msg.v1.signer) = "principal";
+  string principal = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string agent_address = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 3;
+  string max_per_tx = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string daily_spend_limit = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message MsgSetAgentDenomLimitResponse {
+  Agent agent = 1 [(gogoproto.nullable) = false];
+}
+
+// Query defines the x/kya gRPC querier service.
+service Query {
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/zabra/kya/v1/params";
+  }
+  rpc Principal(QueryPrincipalRequest) returns (QueryPrincipalResponse) {
+    option (google.api.http).get = "/zabra/kya/v1/principals/{address}";
+  }
+  rpc PrincipalByHandle(QueryPrincipalByHandleRequest) returns (QueryPrincipalByHandleResponse) {
+    option (google.api.http).get = "/zabra/kya/v1/handles/{handle}";
+  }
+  rpc Agent(QueryAgentRequest) returns (QueryAgentResponse) {
+    option (google.api.http).get = "/zabra/kya/v1/agents/{agent_address}";
+  }
+  rpc AgentsByPrincipal(QueryAgentsByPrincipalRequest) returns (QueryAgentsByPrincipalResponse) {
+    option (google.api.http).get = "/zabra/kya/v1/principals/{principal}/agents";
+  }
+}
+
+message QueryParamsRequest {}
+message QueryParamsResponse {
+  Params params = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryPrincipalRequest {
+  string address = 1;
+}
+message QueryPrincipalResponse {
+  Principal principal = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryPrincipalByHandleRequest {
+  string handle = 1;
+}
+message QueryPrincipalByHandleResponse {
+  Principal principal = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAgentRequest {
+  string agent_address = 1;
+}
+message QueryAgentResponse {
+  Agent agent = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAgentsByPrincipalRequest {
+  string principal = 1;
+}
+message QueryAgentsByPrincipalResponse {
+  repeated Agent agents = 1 [(gogoproto.nullable) = false];
+}

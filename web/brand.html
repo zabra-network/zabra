@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra — Brand guidelines</title>
+  <meta name="description" content="The Zabra brand: the mark, the stripe, green, type, and voice, with files to download." />
+  <meta name="theme-color" content="#00863D" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <style>
+    .intro { background: var(--zabra-green); color: var(--zabra-white); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .intro > div { padding: clamp(48px, 7vw, 112px) var(--gutter); }
+    .intro h1 { font-size: clamp(38px, 5.3vw, 84px); }
+    .intro .lead { margin-top: 28px; }
+    .intro .actions { margin-top: 32px; }
+    .intro > img { width: 100%; height: calc(100% + 1px); min-height: 300px; object-fit: cover; }
+    .part { padding-block: var(--section); }
+    .part .lead { margin-top: 22px; }
+    .fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .fields > div { display: grid; place-items: center; min-height: clamp(200px, 25vw, 380px); padding: 28px; }
+    .fields .lock { width: min(76%, 220px); }
+    .fields .icon { width: clamp(84px, 9vw, 128px); }
+    .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 48px; margin-top: 56px; }
+    .notes h3 { margin-bottom: 10px; }
+    .files { margin-top: 48px; border-top: 2px solid var(--zabra-ink); }
+    .files a { display: flex; justify-content: space-between; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--zabra-line); text-decoration: none; }
+    .files a:hover b { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+    .files span { color: var(--zabra-muted); }
+    .stripe { background: var(--zabra-pale); }
+    .stripe-art { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .stripe-art img { width: 100%; height: clamp(180px, 24vw, 350px); object-fit: cover; }
+    .green { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 2fr) minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr); }
+    .green button { display: flex; flex-direction: column; justify-content: flex-end; min-height: clamp(260px, 34vw, 480px); padding: 20px; border: 0; border-radius: 0; text-align: left; line-height: 1.35; font-size: 16px; }
+    .green b { font-size: clamp(18px, 1.7vw, 24px); font-stretch: 110%; letter-spacing: -0.02em; }
+    .green button:first-child b { font-size: clamp(32px, 4.4vw, 64px); letter-spacing: -0.04em; line-height: 1.05; }
+    .green button:focus-visible { outline-offset: -8px; }
+    .green button:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+    .specimen { font-size: clamp(44px, 12.4vw, 184px); line-height: 0.95; font-stretch: 114%; font-weight: 600; letter-spacing: -0.05em; white-space: nowrap; margin-top: 48px; }
+    .voice { background: var(--zabra-ink); color: var(--zabra-white); }
+    .voice .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px 64px; margin-top: 56px; }
+    .voice ul { list-style: none; margin: 16px 0 0; padding: 0; }
+    .voice li { padding: 15px 0; border-top: 1px solid var(--zabra-leaf); max-width: 60ch; }
+    .site-footer { padding-top: 0; }
+    .site-footer .footer-end { margin-top: 0; }
+    @media (max-width: 920px) {
+      .intro { grid-template-columns: minmax(0, 1fr); }
+      .fields, .stripe-art { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .notes, .voice .cols { grid-template-columns: minmax(0, 1fr); }
+      .green { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .green button { min-height: 150px; }
+      .green button:first-child { grid-column: 1 / -1; min-height: 260px; }
+      .green button:last-child { grid-column: 1 / -1; min-height: 110px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="./index.html" aria-label="Zabra home"><img src="./assets/zabra-wordmark-white.svg" width="129" height="27" alt="Zabra" /></a>
+      <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="siteNav">Menu</button>
+      <nav class="site-nav" id="siteNav" aria-label="Primary">
+        <a href="#mark">Mark</a>
+        <a href="#stripe">Stripe</a>
+        <a href="#green">Green</a>
+        <a href="#type">Type</a>
+        <a href="#voice">Voice</a>
+      </nav>
+      <a class="btn white small" href="./index.html">Back to Zabra</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div>
+        <h1 class="display">Stripes hide.<br />Stripes reveal.</h1>
+        <p class="lead">A zebra’s stripes keep one animal private inside the herd, and no two sets are alike. Zabra works the same way: confidential by default, provable when you choose. The whole identity is built from that one idea.</p>
+        <div class="actions"><a class="btn white" href="./assets/zabra-wordmark.svg" download>Download the logo</a></div>
+      </div>
+      <img src="./assets/zabra-stripes.svg" alt="White stripes on Zabra green, forking and closing like a zebra’s coat" />
+    </section>
+
+    <section id="mark">
+      <div class="wrap part">
+        <h2>A block, cut by two stripes</h2>
+        <p class="lead">The Z is never drawn. Two tapering stripes enter a solid square from opposite sides, and what is left between them reads as the letter.</p>
+        <div class="notes">
+          <div><h3>Clear space</h3><p>Leave half the height of the mark empty on every side of the logo.</p></div>
+          <div><h3>Smallest size</h3><p>16 pixels for the mark alone, 80 pixels wide for the full logo.</p></div>
+          <div><h3>One color at a time</h3><p>Green, ink, or white. The wordmark is always lowercase and never letterspaced or outlined.</p></div>
+        </div>
+      </div>
+      <div class="fields">
+        <div style="background:var(--zabra-pale)"><img class="lock" src="./assets/zabra-wordmark.svg" alt="Zabra logo in green and ink" /></div>
+        <div style="background:var(--zabra-green)"><img class="lock" src="./assets/zabra-wordmark-white.svg" alt="Zabra logo in white" /></div>
+        <div style="background:var(--zabra-leaf)"><svg class="icon" viewBox="4 4 56 56" role="img" aria-label="Zabra mark in ink"><path fill="#07190F" fill-rule="evenodd" d="M4 4H60V60H4ZM4 17.5C20 19.5 38 19.5 54 14.5C42 25 24 31.5 4 36ZM60 46.5C44 44.5 26 44.5 10 49.5C22 39 40 32.5 60 28Z"/></svg></div>
+        <div style="background:var(--zabra-ink)"><img class="icon" src="./assets/zabra-app-icon.svg" alt="Zabra app icon" /></div>
+      </div>
+      <div class="wrap" style="padding-bottom:var(--section)">
+        <div class="files">
+          <a href="./assets/zabra-wordmark.svg" download><b>Logo, color</b><span>SVG</span></a>
+          <a href="./assets/zabra-wordmark-white.svg" download><b>Logo, white</b><span>SVG</span></a>
+          <a href="./assets/zabra-mark.svg" download><b>Mark</b><span>SVG</span></a>
+          <a href="./assets/zabra-app-icon.svg" download><b>App icon</b><span>SVG</span></a>
+          <a href="./assets/zabra-stripes.svg" download><b>Stripe pattern</b><span>SVG</span></a>
+          <a href="./assets/og-card.png" download><b>Social card</b><span>PNG, 1200 × 630</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="stripe" id="stripe">
+      <div class="wrap part">
+        <h2>One stripe, three jobs</h2>
+        <div class="notes">
+          <div><h3>Picture</h3><p>Stripes draw every illustration. Rings for agents, a crossing for settlement, an arch for ownership, a fingerprint for identity.</p></div>
+          <div><h3>Sealed</h3><p>In products, stripes cover what the viewer has no key for. Solid means open. Keep that meaning strict, and never use the sealed texture as decoration.</p></div>
+          <div><h3>Hidden mark</h3><p>Inside the outline of the Z, stripes invert. The logo appears without being drawn. Use it once per surface, and large.</p></div>
+        </div>
+      </div>
+      <div class="stripe-art">
+        <img src="./assets/art-agents.svg" alt="Overlapping rings" />
+        <img src="./assets/art-settlement.svg" alt="Bands crossing from one side to the other" style="background:var(--zabra-green)" />
+        <img src="./assets/art-ownership.svg" alt="A vaulted arch" style="background:var(--zabra-leaf)" />
+        <img src="./assets/art-identity.svg" alt="A fingerprint" style="background:var(--zabra-white)" />
+      </div>
+    </section>
+
+    <section id="green">
+      <div class="wrap part">
+        <h2>Green, in full daylight</h2>
+        <p class="lead">Zabra Green runs flat and edge to edge. Its tints do the supporting work. No glows, gradients, or glass. Select a color to copy it.</p>
+      </div>
+      <div class="green" id="swatches">
+        <button type="button" data-hex="#00863D" style="background:#00863D;color:#fff"><b>Zabra Green</b>#00863D</button>
+        <button type="button" data-hex="#00431F" style="background:#00431F;color:#fff"><b>Deep</b>#00431F</button>
+        <button type="button" data-hex="#8CCB9B" style="background:#8CCB9B"><b>Leaf</b>#8CCB9B</button>
+        <button type="button" data-hex="#D6EBDB" style="background:#D6EBDB"><b>Pale</b>#D6EBDB</button>
+        <button type="button" data-hex="#07190F" style="background:#07190F;color:#fff"><b>Ink</b>#07190F</button>
+        <button type="button" data-hex="#FFFFFF" style="background:#fff"><b>White</b>#FFFFFF</button>
+      </div>
+    </section>
+
+    <section id="type">
+      <div class="wrap part">
+        <h2>Archivo, wide and normal</h2>
+        <p class="lead">One family does everything. Headlines use the wide cut at 114% and weight 600, set tight. Text uses the normal width at 400. JetBrains Mono appears only for hashes, addresses, and code.</p>
+        <p class="specimen" aria-hidden="true">Post-Quantum</p>
+      </div>
+    </section>
+
+    <section class="voice" id="voice">
+      <div class="wrap part">
+        <h2>Visionary on the surface.<br />Rigorous underneath.</h2>
+        <div class="cols">
+          <div>
+            <h3>Always</h3>
+            <ul>
+              <li>Lead with Private. Programmable. Post-Quantum. and the century-scale view of markets.</li>
+              <li>Speak with calm conviction grounded in real capabilities.</li>
+              <li>Show the capability working before describing it.</li>
+              <li>Keep protocol mechanics and CLI references in the documentation.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Never</h3>
+            <ul>
+              <li>Claim “unbreakable forever.” Say NIST post-quantum standards from Block 0, with crypto-agile upgrades.</li>
+              <li>Put protobuf names, byte budgets, or dense tables on a marketing page.</li>
+              <li>Use speculative return language.</li>
+              <li>Fall back on crypto styling: neon on black, glass panels, glowing orbs.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap"><div class="footer-end"><span>© 2026 Zabra Network</span><a href="./index.html">Back to Zabra</a></div></div>
+  </footer>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="./app.js"></script>
+  <script>
+    {
+      const toast = document.getElementById("toast");
+      let timer;
+      document.getElementById("swatches").addEventListener("click", async (e) => {
+        const hex = e.target.closest("[data-hex]")?.dataset.hex;
+        if (!hex) return;
+        let copied = true;
+        try { await navigator.clipboard.writeText(hex); } catch { copied = false; }
+        toast.textContent = copied ? `Copied ${hex}` : `Couldn’t copy. The value is ${hex}`;
+        toast.classList.add("show");
+        clearTimeout(timer);
+        timer = setTimeout(() => toast.classList.remove("show"), 2200);
+      });
+    }
+  </script>
+</body>
+</html>

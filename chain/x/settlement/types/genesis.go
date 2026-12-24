@@ -1,0 +1,130 @@
+package types
+
+import (
+	"fmt"
+
+	"cosmossdk.io/math"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+)
+
+func DefaultAllowedDenoms() []string {
+	return []string{DefaultFeeDenom, "uusdc"}
+}
+
+func DefaultParams() Params {
+	return Params{
+		SettlementFeeBps: DefaultFeeBps,
+		StakerShareBps:   DefaultStakerShareBps,
+		TreasuryShareBps: DefaultTreasuryShareBps,
+		BurnShareBps:     DefaultBurnShareBps,
+		FeeDenom:         DefaultFeeDenom,
+		BaseFeeBurnBps:   DefaultBaseFeeBurnBps,
+		AllowedDenoms:    DefaultAllowedDenoms(),
+	}
+}
+
+func (p Params) IsAllowedDenom(denom string) bool {
+	if denom == "" {
+		return false
+	}
+	if len(p.AllowedDenoms) == 0 {
+		return denom == p.FeeDenom
+	}
+	for _, d := range p.AllowedDenoms {
+		if d == denom {
+			return true
+		}
+	}
+	return false
+}
+
+func (p Params) Validate() error {
+	if p.SettlementFeeBps > MaxFeeBps {
+		return ErrInvalidParams.Wrapf("settlement_fee_bps %d exceeds hard cap %d", p.SettlementFeeBps, MaxFeeBps)
+	}
+	if p.StakerShareBps+p.TreasuryShareBps+p.BurnShareBps != 10000 {
+		return ErrInvalidParams.Wrapf("fee share bps must sum to 10000, got %d", p.StakerShareBps+p.TreasuryShareBps+p.BurnShareBps)
+	}
+	if p.FeeDenom == "" {
+		return ErrInvalidParams.Wrap("fee_denom cannot be empty")
+	}
+	if p.BaseFeeBurnBps > MaxBaseFeeBurnBps {
+		return ErrInvalidParams.Wrapf("base_fee_burn_bps %d exceeds hard cap %d", p.BaseFeeBurnBps, MaxBaseFeeBurnBps)
+	}
+	if len(p.AllowedDenoms) > 0 {
+		seen := make(map[string]bool, len(p.AllowedDenoms))
+		hasFeeDenom := false
+		for _, d := range p.AllowedDenoms {
+			if err := sdk.ValidateDenom(d); err != nil {
+				return ErrInvalidParams.Wrapf("invalid allowed_denom %q: %v", d, err)
+			}
+			if seen[d] {
+				return ErrInvalidParams.Wrapf("duplicate allowed_denom %q", d)
+			}
+			seen[d] = true
+			if d == p.FeeDenom {
+				hasFeeDenom = true
+			}
+		}
+		if !hasFeeDenom {
+			return ErrInvalidParams.Wrapf("allowed_denoms must include fee_denom %q", p.FeeDenom)
+		}
+	}
+	return nil
+}
+
+// ComputeFeeSplit calculates the exact integer split conserving every base unit:
+// netRecipient + staker + treasury + burn == amount.
+func (p Params) ComputeFeeSplit(amount math.Int) (netRecipient, fee, staker, treasury, burn math.Int) {
+	bpsBase := math.NewInt(10000)
+	fee = amount.Mul(math.NewInt(int64(p.SettlementFeeBps))).Quo(bpsBase)
+	netRecipient = amount.Sub(fee)
+	staker = fee.Mul(math.NewInt(int64(p.StakerShareBps))).Quo(bpsBase)
+	treasury = fee.Mul(math.NewInt(int64(p.TreasuryShareBps))).Quo(bpsBase)
+	burn = fee.Sub(staker).Sub(treasury)
+	return netRecipient, fee, staker, treasury, burn
+}
+
+func DefaultStats() Stats {
+	return Stats{
+		TotalVolumeUzbr: math.ZeroInt(),
+		TotalFeesUzbr:   math.ZeroInt(),
+		TotalBurnedUzbr: math.ZeroInt(),
+		TotalReceipts:   0,
+	}
+}
+
+func DefaultDenomStats(denom string) DenomStats {
+	return DenomStats{
+		Denom:              denom,
+		TotalVolume:        math.ZeroInt(),
+		TotalFees:          math.ZeroInt(),
+		TotalStakerFees:    math.ZeroInt(),
+		TotalTreasuryFees:  math.ZeroInt(),
+		TotalBurned:        math.ZeroInt(),
+		TotalBuybackRouted: math.ZeroInt(),
+		TotalReceipts:      0,
+	}
+}
+
+func DefaultGenesis() *GenesisState {
+	return &GenesisState{
+		Params:        DefaultParams(),
+		NextReceiptId: 1,
+		NextEscrowId:  1,
+		Receipts:      []Receipt{},
+		Escrows:       []Escrow{},
+		Stats:         DefaultStats(),
+		DenomStats:    []DenomStats{},
+	}
+}
+
+func (gs GenesisState) Validate() error {
+	if err := gs.Params.Validate(); err != nil {
+		return err
+	}
+	if gs.NextReceiptId == 0 || gs.NextEscrowId == 0 {
+		return fmt.Errorf("next_receipt_id and next_escrow_id must be >= 1")
+	}
+	return nil
+}

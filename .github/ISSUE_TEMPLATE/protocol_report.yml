@@ -1,0 +1,30 @@
+name: Protocol & Economics Feedback
+description: Suggest improvements to Zabra tokenomics, governance bounds, infrastructure products, or standards.
+title: "[Protocol]: "
+labels: ["protocol", "enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Protective Governance
+        - Tokenomics & Settlement Fees
+        - Stablecoin / x/issuer Standard
+        - Lean 4 Formal Verification (x/verifier)
+        - Infrastructure Products (RPC / Explorer / Paymaster / Verify)
+        - Developer Experience & Wallets
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Proposal Summary
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Rationale & Trade-offs
+    validations:
+      required: true

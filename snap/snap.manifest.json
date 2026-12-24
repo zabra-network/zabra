@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "description": "Post-quantum ML-DSA-65 & ML-KEM-768 wallet Snap for Zabra L1",
+  "proposedName": "Zabra Post-Quantum Wallet",
+  "source": {
+    "shasum": "",
+    "location": {
+      "npm": {
+        "filePath": "dist/index.js",
+        "packageName": "@zabra/snap",
+        "registry": "https://registry.npmjs.org/"
+      }
+    }
+  },
+  "initialPermissions": {
+    "snap_getEntropy": {},
+    "snap_dialog": {},
+    "endowment:rpc": {
+      "dapps": true,
+      "snaps": false
+    }
+  },
+  "manifestVersion": "0.1"
+}

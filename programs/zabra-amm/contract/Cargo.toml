@@ -1,0 +1,16 @@
+[package]
+name = "zabra-amm-contract"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Upgradeable singleton multi-pool constant-product AMM adapter for zabra-amm-core"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cosmwasm-std = "2.2"
+cw-storage-plus = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+schemars = "0.8"
+zabra-amm-core = { path = "../core" }

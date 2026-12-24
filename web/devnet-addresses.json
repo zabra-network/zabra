@@ -1,0 +1,19 @@
+{
+  "status": "uninitialized",
+  "chainId": "zabra-devnet-1",
+  "bootstrappedAt": null,
+  "codes": {
+    "escrow": 1,
+    "vault": 2,
+    "token": 3,
+    "nft": 4,
+    "amm": 5
+  },
+  "contracts": {
+    "amm": "",
+    "demoNft": ""
+  },
+  "pools": {
+    "zbrUsdc": 1
+  }
+}

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra Explorer</title>
+  <meta name="description" content="Look up any payment, account or block, and check the network’s health." />
+  <meta name="theme-color" content="#00863D" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "@noble/post-quantum/": "/vendor/@noble/post-quantum/",
+        "@noble/hashes/": "/vendor/@noble/hashes/",
+        "@noble/curves/": "/vendor/@noble/curves/"
+      }
+    }
+  </script>
+</head>
+<body class="app">
+  <header class="app-header">
+    <div class="app-bar">
+      <a class="logo" href="./index.html" aria-label="Zabra home"><img src="./assets/zabra-wordmark-white.svg" width="129" height="27" alt="Zabra" /></a>
+      <nav class="app-nav" aria-label="Apps">
+        <a href="./playground.html" data-app="pay">Pay</a>
+        <a href="./swap.html" data-app="swap">Swap</a>
+        <a href="./studio.html" data-app="create">Create</a>
+        <a href="./explorer.html" data-app="explorer">Explorer</a>
+      </nav>
+      <button class="btn white small" type="button" id="accountBtn">Sign in</button>
+    </div>
+  </header>
+
+  <main class="app-main single" data-page="explorer" data-module="./explorer.js">
+    <h1>Look up anything on Zabra</h1>
+    <form class="search" id="searchForm" role="search">
+      <input id="searchInput" aria-label="Payment, account, username or block" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste a payment ID, address or @username" />
+      <button class="btn go" type="submit" id="btnSearch">Search</button>
+    </form>
+    <div id="searchResult" aria-live="polite"></div>
+
+    <section class="health" aria-label="Network health">
+      <div><strong id="hState">Checking…</strong><span>Network</span></div>
+      <div><strong id="hBlock">–</strong><span>Latest block</span></div>
+      <div><strong id="hPrivate">–</strong><span>Private money</span></div>
+    </section>
+
+    <section class="activity">
+      <h2>Latest activity</h2>
+      <ul class="rows" id="latest"><li class="quiet-row">Loading…</li></ul>
+    </section>
+
+    <section class="audit" aria-labelledby="auditTitle">
+      <h2 id="auditTitle">Under the hood</h2>
+      <details class="more"><summary>Private money, checked every block</summary><div class="more-body" id="dPools"></div></details>
+      <details class="more"><summary>Payments and where fees go</summary><div class="more-body" id="dFees"></div></details>
+      <details class="more"><summary>Money supply and issued assets</summary><div class="more-body" id="dSupply"></div></details>
+      <details class="more"><summary>Verified programs</summary><div class="more-body" id="dPrograms"></div></details>
+      <details class="more"><summary>Validators and recent blocks</summary><div class="more-body" id="dBlocks"></div></details>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span id="netStatus" role="status">Connecting…</span>
+    <span class="app-footer-links">
+      <button class="link" type="button" id="settingsBtn">Network settings</button>
+      <a href="/docs/DEVNET_QUICKSTART.md">Developer guide</a>
+    </span>
+  </footer>
+  <script type="module" src="./app-shell.js"></script>
+</body>
+</html>

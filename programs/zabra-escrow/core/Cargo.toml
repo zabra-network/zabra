@@ -1,0 +1,17 @@
+[package]
+name = "zabra-escrow-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Pure, zero-dependency, Lean-4-verifiable escrow state machine core for Zabra L1"
+
+[dependencies]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[profile.release]
+overflow-checks = true
+
+[profile.test]
+overflow-checks = true

@@ -1,0 +1,20 @@
+{
+  "name": "@zabra/snap",
+  "version": "0.1.0",
+  "description": "MetaMask Snap bringing native post-quantum ML-DSA-65 signing & ML-KEM-768 privacy to Zabra L1 without leaving MetaMask",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "^0.8.1"
+  },
+  "devDependencies": {
+    "@metamask/snaps-sdk": "^6.0.0",
+    "typescript": "^5.7.0"
+  },
+  "license": "Apache-2.0"
+}

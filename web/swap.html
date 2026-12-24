@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra Swap</title>
+  <meta name="description" content="Trade one token for another, or earn fees by adding to a market." />
+  <meta name="theme-color" content="#00863D" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "@noble/post-quantum/": "/vendor/@noble/post-quantum/",
+        "@noble/hashes/": "/vendor/@noble/hashes/",
+        "@noble/curves/": "/vendor/@noble/curves/"
+      }
+    }
+  </script>
+</head>
+<body class="app">
+  <header class="app-header">
+    <div class="app-bar">
+      <a class="logo" href="./index.html" aria-label="Zabra home"><img src="./assets/zabra-wordmark-white.svg" width="129" height="27" alt="Zabra" /></a>
+      <nav class="app-nav" aria-label="Apps">
+        <a href="./playground.html" data-app="pay">Pay</a>
+        <a href="./swap.html" data-app="swap">Swap</a>
+        <a href="./studio.html" data-app="create">Create</a>
+        <a href="./explorer.html" data-app="explorer">Explorer</a>
+      </nav>
+      <button class="btn white small" type="button" id="accountBtn">Sign in</button>
+    </div>
+  </header>
+
+  <main class="app-main single" data-page="swap" data-module="./swap.js">
+    <h1>Swap one token for another</h1>
+
+    <div class="empty" id="swapOff" hidden>
+      <h2>Swapping isn’t set up here yet</h2>
+      <p>This network has no swap program connected. If you run it, add the program’s address in Network settings at the bottom of the page.</p>
+    </div>
+
+    <section class="panel" id="swapTabs" hidden>
+      <div class="tabs" role="tablist" aria-label="Swap or earn">
+        <button role="tab" type="button" id="t-swap" data-tab="swap" aria-controls="p-swap">Swap</button>
+        <button role="tab" type="button" id="t-earn" data-tab="earn" aria-controls="p-earn">Earn</button>
+      </div>
+
+      <div role="tabpanel" id="p-swap" aria-labelledby="t-swap">
+        <form id="swapForm" novalidate>
+          <div class="leg">
+            <label for="payAmt">You pay</label>
+            <div class="amount">
+              <input id="payAmt" inputmode="decimal" autocomplete="off" placeholder="0" />
+              <select id="payDenom" aria-label="Token you pay with"></select>
+            </div>
+            <p class="hint" id="payHint"></p>
+          </div>
+          <button class="flip" type="button" id="btnFlip">Switch direction</button>
+          <div class="leg get">
+            <label for="getAmt">You get</label>
+            <div class="amount">
+              <output id="getAmt" for="payAmt payDenom getDenom">0</output>
+              <select id="getDenom" aria-label="Token you get"></select>
+            </div>
+            <p class="hint" id="getHint"></p>
+          </div>
+          <p class="note" id="impact" hidden></p>
+          <button class="btn go" type="submit" id="btnSwap">Swap</button>
+        </form>
+        <div id="swapOut" aria-live="polite"></div>
+        <details class="more">
+          <summary>Price and protection</summary>
+          <div class="more-body stack">
+            <div class="field">
+              <label for="slip">Cancel if the price moves by more than</label>
+              <div class="affix"><input id="slip" inputmode="decimal" value="1" /><span>%</span></div>
+            </div>
+            <div id="swapFacts"></div>
+          </div>
+        </details>
+      </div>
+
+      <div role="tabpanel" id="p-earn" aria-labelledby="t-earn" hidden>
+        <p>Put two tokens into a market so others can trade. You earn a share of every trade’s fee. The value of what you put in can go down as prices move.</p>
+        <ul class="rows" id="pools"></ul>
+        <button class="btn quiet" type="button" id="btnNewPool">Start a new market</button>
+        <div id="earnOut" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span id="netStatus" role="status">Connecting…</span>
+    <span class="app-footer-links">
+      <button class="link" type="button" id="settingsBtn">Network settings</button>
+      <a href="/docs/DEVNET_QUICKSTART.md">Developer guide</a>
+    </span>
+  </footer>
+  <script type="module" src="./app-shell.js"></script>
+</body>
+</html>

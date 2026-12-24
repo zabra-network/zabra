@@ -1,0 +1,284 @@
+syntax = "proto3";
+package zabra.settlement.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/zabra-network/zabra/chain/x/settlement/types";
+
+// Params holds governance-tunable settlement fee and split parameters.
+// staker_share_bps + treasury_share_bps + burn_share_bps MUST equal 10000.
+message Params {
+  uint32 settlement_fee_bps = 1;
+  uint32 staker_share_bps = 2;
+  uint32 treasury_share_bps = 3;
+  uint32 burn_share_bps = 4;
+  string fee_denom = 5;
+  uint32 base_fee_burn_bps = 6;
+  repeated string allowed_denoms = 7;
+}
+
+// Receipt records an immutable confidential-receipt settlement.
+message Receipt {
+  uint64 id = 1;
+  string payer = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string amount_uzbr = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string fee_uzbr = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string burned_uzbr = 6 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string receipt_hash = 7;
+  uint64 disclosure_record_id = 8;
+  bool agent_backed = 9;
+  int64 settled_at_height = 10;
+  string denom = 11;
+  string buyback_routed = 12 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+// EscrowStatus describes the lifecycle of a conditional SLA escrow.
+enum EscrowStatus {
+  ESCROW_STATUS_UNSPECIFIED = 0;
+  ESCROW_STATUS_OPEN = 1;
+  ESCROW_STATUS_RELEASED = 2;
+  ESCROW_STATUS_REFUNDED = 3;
+}
+
+// Escrow holds funds until released (splitting protocol fee) or refunded.
+message Escrow {
+  uint64 id = 1;
+  string payer = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string arbiter = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string amount_uzbr = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string receipt_hash = 6;
+  uint64 disclosure_record_id = 7;
+  EscrowStatus status = 8;
+  int64 created_at_height = 9;
+  string denom = 10;
+}
+
+// Stats tracks cumulative protocol settlement volume and burn metrics.
+message Stats {
+  string total_volume_uzbr = 1 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_fees_uzbr = 2 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_burned_uzbr = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  uint64 total_receipts = 4;
+}
+
+// DenomStats tracks per-denomination settlement volume, fee splits, direct burns
+// (native uzbr only), and stablecoin buyback-pool inflows (non-uzbr assets).
+message DenomStats {
+  string denom = 1;
+  string total_volume = 2 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_fees = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_staker_fees = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_treasury_fees = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_burned = 6 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_buyback_routed = 7 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  uint64 total_receipts = 8;
+}
+
+// GenesisState defines the x/settlement module's genesis state.
+message GenesisState {
+  Params params = 1 [(gogoproto.nullable) = false];
+  uint64 next_receipt_id = 2;
+  uint64 next_escrow_id = 3;
+  repeated Receipt receipts = 4 [(gogoproto.nullable) = false];
+  repeated Escrow escrows = 5 [(gogoproto.nullable) = false];
+  Stats stats = 6 [(gogoproto.nullable) = false];
+  repeated DenomStats denom_stats = 7 [(gogoproto.nullable) = false];
+}
+
+// Msg defines the x/settlement Msg service.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  rpc Settle(MsgSettle) returns (MsgSettleResponse);
+  rpc CreateEscrow(MsgCreateEscrow) returns (MsgCreateEscrowResponse);
+  rpc ReleaseEscrow(MsgReleaseEscrow) returns (MsgReleaseEscrowResponse);
+  rpc RefundEscrow(MsgRefundEscrow) returns (MsgRefundEscrowResponse);
+  rpc UpdateParams(MsgUpdateParams) returns (MsgUpdateParamsResponse);
+}
+
+message MsgSettle {
+  option (cosmos.msg.v1.signer) = "payer";
+  string payer = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string amount_uzbr = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string receipt_hash = 4;
+  uint64 disclosure_record_id = 5;
+  string denom = 6;
+}
+
+message MsgSettleResponse {
+  uint64 receipt_id = 1;
+  Receipt receipt = 2 [(gogoproto.nullable) = false];
+}
+
+message MsgCreateEscrow {
+  option (cosmos.msg.v1.signer) = "payer";
+  string payer = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string arbiter = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string amount_uzbr = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string receipt_hash = 5;
+  uint64 disclosure_record_id = 6;
+  string denom = 7;
+}
+
+message MsgCreateEscrowResponse {
+  uint64 escrow_id = 1;
+  Escrow escrow = 2 [(gogoproto.nullable) = false];
+}
+
+message MsgReleaseEscrow {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 escrow_id = 2;
+}
+
+message MsgReleaseEscrowResponse {
+  uint64 receipt_id = 1;
+  Escrow escrow = 2 [(gogoproto.nullable) = false];
+}
+
+message MsgRefundEscrow {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 escrow_id = 2;
+}
+
+message MsgRefundEscrowResponse {
+  Escrow escrow = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgUpdateParams {
+  option (cosmos.msg.v1.signer) = "authority";
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  Params params = 2 [(gogoproto.nullable) = false];
+}
+
+message MsgUpdateParamsResponse {}
+
+// Query defines the x/settlement gRPC querier service.
+service Query {
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/params";
+  }
+  rpc Receipt(QueryReceiptRequest) returns (QueryReceiptResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/receipts/{receipt_id}";
+  }
+  rpc Escrow(QueryEscrowRequest) returns (QueryEscrowResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/escrows/{escrow_id}";
+  }
+  rpc Stats(QueryStatsRequest) returns (QueryStatsResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/stats";
+  }
+  rpc DenomStats(QueryDenomStatsRequest) returns (QueryDenomStatsResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/denom-stats/{denom}";
+  }
+  rpc AllDenomStats(QueryAllDenomStatsRequest) returns (QueryAllDenomStatsResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/denom-stats";
+  }
+}
+
+message QueryParamsRequest {}
+message QueryParamsResponse {
+  Params params = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryReceiptRequest {
+  uint64 receipt_id = 1;
+}
+message QueryReceiptResponse {
+  Receipt receipt = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryEscrowRequest {
+  uint64 escrow_id = 1;
+}
+message QueryEscrowResponse {
+  Escrow escrow = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryStatsRequest {}
+message QueryStatsResponse {
+  Stats stats = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryDenomStatsRequest {
+  string denom = 1;
+}
+message QueryDenomStatsResponse {
+  DenomStats stats = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAllDenomStatsRequest {}
+message QueryAllDenomStatsResponse {
+  repeated DenomStats stats = 1 [(gogoproto.nullable) = false];
+}

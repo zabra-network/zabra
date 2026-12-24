@@ -1,0 +1,17 @@
+[package]
+name = "zabra-escrow-contract"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Thin CosmWasm adapter for zabra-escrow-core (Zabra Program)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cosmwasm-std = "2.2"
+cw-storage-plus = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+schemars = "0.8"
+sha2 = { version = "0.10", default-features = false }
+zabra-escrow-core = { path = "../core" }

@@ -1,0 +1,231 @@
+/* Zabra apps: Pay, Swap, Create, Explorer and the wallet window. Extends brand.css */
+
+body.app { min-height: 100vh; display: flex; flex-direction: column; background: var(--zabra-mist); }
+[hidden] { display: none !important; }
+.mono { font-family: var(--font-mono); font-size: 0.9em; }
+
+/* ---------- Frame ---------- */
+
+.app-header { background: var(--zabra-green); color: var(--zabra-white); }
+.app-bar { display: flex; align-items: center; gap: 12px 36px; min-height: 72px; max-width: 1240px; margin-inline: auto; padding: 12px clamp(16px, 3vw, 40px); }
+.app-nav { display: flex; gap: clamp(16px, 2.4vw, 32px); margin-right: auto; }
+.app-nav a { padding: 10px 0; font-weight: 500; text-decoration: none; }
+.app-nav a:hover, .app-nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 7px; }
+.app-name { margin-left: auto; font-weight: 600; }
+
+.app-main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 24px clamp(24px, 4vw, 64px);
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: clamp(24px, 4vw, 48px) clamp(16px, 3vw, 40px) 72px;
+  outline: none;
+}
+.app-main.single { display: block; max-width: 680px; }
+.app-main h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.06; font-weight: 600; font-stretch: 114%; letter-spacing: -0.035em; text-wrap: balance; }
+.app-main.single > h1 { margin-bottom: 24px; }
+.app-main h2, .sheet h2, .wallet-main h2 { font-size: 21px; line-height: 1.2; letter-spacing: -0.02em; }
+.app-main h3 { font-size: 17px; letter-spacing: 0; font-stretch: 100%; }
+
+.app-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; width: 100%; max-width: 1240px; margin-inline: auto; padding: 20px clamp(16px, 3vw, 40px); font-size: 15px; color: var(--zabra-muted); }
+.app-footer-links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.app-footer a { text-underline-offset: 3px; }
+
+/* ---------- Buttons ---------- */
+
+.btn.go { background: var(--zabra-green); color: var(--zabra-white); }
+.btn.go:hover:not(:disabled) { background: var(--zabra-deep); }
+.btn.quiet { background: var(--zabra-pale); color: var(--zabra-ink); }
+.btn.quiet:hover:not(:disabled) { background: var(--zabra-leaf); }
+.btn.danger { background: var(--zabra-alert); color: var(--zabra-white); }
+.btn.danger:hover:not(:disabled) { background: var(--zabra-ink); }
+.btn:disabled { cursor: default; opacity: 0.55; }
+.link { min-height: 24px; padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.link:hover { text-decoration-thickness: 2px; }
+
+/* ---------- Forms ---------- */
+
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label, .leg label { font-size: 15px; font-weight: 600; }
+.hint { font-size: 15px; line-height: 1.4; color: var(--zabra-muted); }
+
+.app input:not([type="file"]), .app select {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--zabra-muted);
+  border-radius: var(--radius);
+  background: var(--zabra-white);
+  font-size: 17px;
+}
+.app input.mono { font-size: 15px; }
+.app input::placeholder { color: var(--zabra-muted); opacity: 0.8; }
+.app input:focus-visible, .app select:focus-visible { outline: 3px solid var(--zabra-green); outline-offset: 0; border-color: var(--zabra-green); }
+
+/* An amount and its currency read as one field. */
+.amount { display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 1.5px solid var(--zabra-muted); border-radius: var(--radius); background: var(--zabra-white); }
+.amount:focus-within { outline: 3px solid var(--zabra-green); border-color: var(--zabra-green); }
+.app .amount input, .amount output { min-height: 68px; padding: 8px 16px; border: 0; background: none; font-size: 34px; font-weight: 600; font-stretch: 110%; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.amount output { display: flex; align-items: center; min-width: 0; overflow-x: auto; }
+.app .amount input:focus-visible, .app .amount select:focus-visible { outline: none; }
+.app .amount select { width: auto; margin-right: 10px; max-width: 190px; border: 0; background: none; font-weight: 600; text-overflow: ellipsis; }
+.app .amount select:focus-visible { text-decoration: underline; text-underline-offset: 4px; }
+
+.affix { position: relative; }
+.app .affix input { padding-right: 64px; }
+.affix span { position: absolute; right: 14px; top: 50%; translate: 0 -50%; color: var(--zabra-muted); pointer-events: none; }
+
+/* ---------- Panel and tabs ---------- */
+
+.panel { background: var(--zabra-white); padding: clamp(18px, 2.4vw, 32px); align-self: start; }
+.tabs { display: flex; gap: 28px; margin: 0 0 24px; border-bottom: 1.5px solid var(--zabra-line); }
+.tabs button { margin-bottom: -1.5px; padding: 6px 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 18px; font-weight: 600; color: var(--zabra-muted); }
+.tabs button:hover { color: var(--zabra-ink); }
+.tabs button[aria-selected="true"] { color: var(--zabra-ink); border-color: var(--zabra-green); }
+[role="tabpanel"] > p:first-child { margin-bottom: 20px; }
+[role="tabpanel"] h2 { margin-top: 28px; }
+
+/* ---------- Pay ---------- */
+
+.purse { background: var(--zabra-green); color: var(--zabra-white); padding: clamp(24px, 3vw, 40px); align-self: start; }
+#signedOut { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+#signedOut p { font-size: 19px; max-width: 30ch; }
+.app-main .purse-label { font-size: 18px; letter-spacing: 0; font-stretch: 100%; }
+.purse-sum { margin-top: 6px; font-size: clamp(36px, 4.6vw, 58px); font-weight: 600; font-stretch: 114%; line-height: 1.05; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.purse-rest { list-style: none; margin: 10px 0 0; padding: 0; font-size: 19px; font-variant-numeric: tabular-nums; }
+.purse-private { margin: 28px 0; }
+.purse-private > span { display: block; margin-bottom: 6px; font-weight: 600; }
+/* Sealed money wears the stripe. Showing it lifts the stripe off. */
+.seal { display: flex; align-items: center; width: 100%; min-height: 60px; padding: 8px 14px; border: 0; border-radius: 0; background: var(--zabra-white) url("./assets/sealed.svg") 0 0 / 96px 24px; color: var(--zabra-ink); text-align: left; }
+.seal-value { padding: 5px 12px; background: var(--zabra-white); font-weight: 600; font-variant-numeric: tabular-nums; }
+.seal[aria-pressed="true"] { background: var(--zabra-white); }
+.seal[aria-pressed="true"] .seal-value { padding-left: 0; font-size: 21px; }
+.on-green { margin-top: 16px; font-weight: 600; }
+.purse [role="tabpanel"] > .btn { margin-top: 16px; }
+.result { margin-top: 16px; color: var(--zabra-ink); }
+
+/* ---------- Lists ---------- */
+
+.activity { margin-top: 0; }
+.single .activity { margin-top: 40px; }
+.rows { list-style: none; margin: 14px 0 0; padding: 0; }
+.panel .rows:not(:empty) { margin-bottom: 24px; }
+.rows > li { padding: 14px 0; border-top: 1.5px solid var(--zabra-line); }
+.rows > li:last-child { border-bottom: 1.5px solid var(--zabra-line); }
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; width: 100%; padding: 0; border: 0; background: none; text-align: left; text-decoration: none; }
+.row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+a.row, button.row { flex-wrap: nowrap; font-weight: 600; }
+a.row:hover > :first-child, button.row:hover > :first-child { text-decoration: underline; text-underline-offset: 4px; }
+.row time { flex: none; font-size: 15px; font-weight: 400; color: var(--zabra-muted); }
+.rows .more { margin-top: 6px; }
+.quiet-row { color: var(--zabra-muted); }
+.items { list-style: none; margin: 12px 0 0; padding: 0; }
+.items li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 7px 12px; }
+.items li:nth-child(odd) { background: var(--zabra-mist); }
+.holdings { list-style: none; margin: 0; padding: 0; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* ---------- Results, facts, detail ---------- */
+
+.result { margin-top: 16px; padding: 16px 18px; background: var(--zabra-pale); }
+.result > p:first-child { font-weight: 600; }
+.result.bad { background: var(--zabra-alert-pale); }
+.result.bad > p:first-child { color: var(--zabra-alert); }
+.result > .btn, .result > .stack { margin-top: 12px; }
+.result .btn.quiet { background: var(--zabra-white); }
+.note, .warning { padding: 14px 16px; background: var(--zabra-pale); }
+.warning { background: var(--zabra-alert-pale); color: var(--zabra-alert); font-weight: 600; }
+
+.facts { margin: 0; }
+.facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; padding: 8px 0; border-top: 1px solid var(--zabra-line); }
+.facts > div:first-child { border-top: 0; }
+.facts dt { color: var(--zabra-muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+.more { margin-top: 18px; }
+.stack > .more { margin-top: 0; }
+.more > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 16px; color: var(--zabra-muted); cursor: pointer; list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: ""; width: 7px; height: 7px; margin-right: 2px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(-45deg); transition: transform 160ms var(--ease); }
+.more[open] > summary::before { transform: rotate(45deg); }
+.more > summary:hover { color: var(--zabra-ink); }
+.more-body { padding: 10px 0 6px; font-size: 16px; }
+.more-body > * + * { margin-top: 14px; }
+.more-body.stack > * + * { margin-top: 0; }
+.code { max-height: 260px; margin: 0; overflow: auto; padding: 14px 16px; background: var(--zabra-ink); color: var(--zabra-pale); font-family: var(--font-mono); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+th, td { padding: 10px 16px 10px 0; text-align: left; vertical-align: top; white-space: nowrap; }
+th { font-weight: 600; border-bottom: 1.5px solid var(--zabra-ink); }
+td { border-bottom: 1px solid var(--zabra-line); }
+td code { font-family: var(--font-mono); font-size: 13px; }
+
+/* ---------- Swap ---------- */
+
+.leg { display: flex; flex-direction: column; gap: 6px; }
+.leg .hint { min-height: 21px; }
+.leg.get .amount { background: var(--zabra-mist); border-color: transparent; }
+.flip { min-height: 44px; margin: 6px 0; padding: 0; border: 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.flip:hover { text-decoration-thickness: 2px; }
+#swapForm .note { margin-top: 12px; }
+#swapForm .btn { width: 100%; margin-top: 18px; }
+.empty { padding: clamp(20px, 3vw, 32px); background: var(--zabra-white); }
+.empty p { margin-top: 8px; }
+
+/* ---------- Explorer ---------- */
+
+.search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.found { margin-top: 24px; padding: clamp(18px, 2.4vw, 32px); background: var(--zabra-white); }
+.found h2 { margin-bottom: 8px; overflow-wrap: anywhere; }
+.found h3 { margin-top: 20px; }
+.state { margin-bottom: 6px; font-weight: 600; color: var(--zabra-green); }
+.state.bad, .health .bad { color: var(--zabra-alert); }
+.health { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 32px; padding: 22px clamp(16px, 2.4vw, 28px); background: var(--zabra-pale); }
+.health strong { display: block; font-size: clamp(19px, 2.4vw, 26px); font-stretch: 112%; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.health span { font-size: 15px; color: var(--zabra-muted); }
+.audit { margin-top: 40px; }
+.audit .more { margin-top: 0; border-bottom: 1.5px solid var(--zabra-line); }
+.audit .more:first-of-type { margin-top: 14px; border-top: 1.5px solid var(--zabra-line); }
+.audit .more > summary { display: flex; min-height: 54px; color: var(--zabra-ink); }
+.audit .more-body { padding-bottom: 20px; }
+
+/* ---------- Dialogs ---------- */
+
+.sheet { width: min(480px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: clamp(20px, 5vw, 32px); border: 0; border-radius: 0; background: var(--zabra-white); color: var(--zabra-ink); overflow-y: auto; }
+.sheet::backdrop { background: rgb(7 25 15 / 0.62); }
+.sheet > * + * { margin-top: 18px; }
+.sheet .btn { width: 100%; }
+.sheet-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
+.sheet-head h2 { font-size: 27px; line-height: 1.12; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.x { flex: none; min-height: 34px; padding: 0; border: 0; background: none; font-size: 15px; color: var(--zabra-muted); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Wallet window ---------- */
+
+.wallet .app-bar, .wallet-main { max-width: 520px; }
+.wallet-main { width: 100%; margin-inline: auto; padding: 32px clamp(16px, 5vw, 32px) 48px; }
+.wallet-main > * + * { margin-top: 18px; }
+.wallet-main h1 { margin-bottom: 0; font-size: 32px; line-height: 1.08; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.wallet-main .btn { width: 100%; }
+.asker { padding: 14px 16px; background: var(--zabra-pale); font-weight: 600; }
+
+/* ---------- Small screens ---------- */
+
+@media (min-width: 881px) {
+  .app-main:not(.single) .panel { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 880px) {
+  .app-main:not(.single) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+}
+@media (max-width: 640px) {
+  .health { grid-template-columns: 1fr; gap: 10px; }
+  .health > * { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .app-bar { flex-wrap: wrap; justify-content: space-between; padding-bottom: 4px; }
+  .app-nav { order: 3; width: 100%; margin: 0; justify-content: space-between; }
+  .app input:not([type="file"]), .app select { padding-inline: 12px; }
+}

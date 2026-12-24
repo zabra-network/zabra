@@ -1,0 +1,53 @@
+name: Zabra L1 Verify & Security CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify-programs:
+    name: Verify Zabra Programs (Gate 0 + Rust + wasm-opt + Lean 4)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install Binaryen (wasm-opt)
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+      - name: Install Lean 4 (elan)
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.1
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build & optimize CosmWasm blueprints
+        run: make build-programs
+      - name: Verify zabra-escrow, zabra-vault, zabra-token & ConfidentialPoolSpec
+        run: make verify-programs
+
+  verify-chain-and-sdk:
+    name: Verify STARK Engine, Go Chain, @zabra/sdk & PQ Interop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Binaryen (wasm-opt)
+        run: sudo apt-get update && sudo apt-get install -y binaryen
+      - name: Test & build Rust Poseidon2 ZK-STARK engine
+        run: |
+          cd crypto/zabra-stark && cargo test --release
+          cd ../.. && make build-stark && make build-stark-wasm
+      - name: Run Go unit tests (incl. CGO STARK verifier & x/confidential)
+        run: cd chain && CGO_ENABLED=1 go test ./...
+      - name: Typecheck, build & test @zabra/sdk
+        run: cd sdk && npm ci && ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc && node --experimental-strip-types --test test/sdk.test.ts
+      - name: Run Go <-> TypeScript PQ wire interop test
+        run: ./scripts/test_pq_interop.sh

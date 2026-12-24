@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra Pay</title>
+  <meta name="description" content="Send money, keep it private, and let agents spend within limits you set." />
+  <meta name="theme-color" content="#00863D" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "@noble/post-quantum/": "/vendor/@noble/post-quantum/",
+        "@noble/hashes/": "/vendor/@noble/hashes/",
+        "@noble/curves/": "/vendor/@noble/curves/"
+      }
+    }
+  </script>
+</head>
+<body class="app">
+  <header class="app-header">
+    <div class="app-bar">
+      <a class="logo" href="./index.html" aria-label="Zabra home"><img src="./assets/zabra-wordmark-white.svg" width="129" height="27" alt="Zabra" /></a>
+      <nav class="app-nav" aria-label="Apps">
+        <a href="./playground.html" data-app="pay">Pay</a>
+        <a href="./swap.html" data-app="swap">Swap</a>
+        <a href="./studio.html" data-app="create">Create</a>
+        <a href="./explorer.html" data-app="explorer">Explorer</a>
+      </nav>
+      <button class="btn white small" type="button" id="accountBtn">Sign in</button>
+    </div>
+  </header>
+
+  <main class="app-main" data-page="pay" data-module="./playground.js">
+    <section class="purse" aria-labelledby="purseTitle">
+      <div id="signedOut">
+        <h1 id="purseTitle">Send money. Keep the details to yourself.</h1>
+        <p id="startHint">Make an account in a few seconds. You only need a password.</p>
+        <button class="btn white" type="button" id="btnStart">Create an account</button>
+      </div>
+      <div id="signedIn" hidden>
+        <h1 class="purse-label">Your money</h1>
+        <p class="purse-sum" id="mainBalance">0.00 USDC</p>
+        <ul class="purse-rest" id="otherBalances"></ul>
+        <div class="purse-private" id="privateBalance">
+          <span>Private</span>
+          <button class="seal" type="button" id="btnReveal" aria-pressed="false">
+            <span class="seal-value" id="privateSum">Show</span>
+          </button>
+        </div>
+        <div class="actions">
+          <button class="btn white small" type="button" id="btnFaucet">Get test money</button>
+          <button class="btn line small" type="button" id="btnCopy">Copy address</button>
+        </div>
+        <div id="purseOut" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="payTabs">
+      <div class="tabs" role="tablist" aria-label="What would you like to do?">
+        <button role="tab" type="button" id="t-send" data-tab="send" aria-controls="p-send">Send</button>
+        <button role="tab" type="button" id="t-private" data-tab="private" aria-controls="p-private">Private</button>
+        <button role="tab" type="button" id="t-agents" data-tab="agents" aria-controls="p-agents">Agents</button>
+      </div>
+
+      <div role="tabpanel" id="p-send" aria-labelledby="t-send">
+        <form id="sendForm" class="stack" novalidate>
+          <div class="field">
+            <label for="sendAmt">Amount</label>
+            <div class="amount">
+              <input id="sendAmt" inputmode="decimal" autocomplete="off" placeholder="0" />
+              <select id="sendDenom" aria-label="Currency"></select>
+            </div>
+            <p class="hint" id="sendHint"></p>
+          </div>
+          <div class="field">
+            <label for="sendTo">To</label>
+            <input id="sendTo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@username or address" />
+          </div>
+          <button class="btn go" type="submit" id="btnSend">Send</button>
+        </form>
+        <div id="sendOut" aria-live="polite"></div>
+        <details class="more">
+          <summary>Where the fee goes</summary>
+          <div class="more-body" id="feeSplit"></div>
+        </details>
+      </div>
+
+      <div role="tabpanel" id="p-private" aria-labelledby="t-private" hidden>
+        <p>Anyone can look up a normal balance. Private money can only be seen by you.</p>
+        <form id="hideForm" class="stack" novalidate>
+          <div class="field">
+            <label for="hideAmt">Amount to make private</label>
+            <div class="amount">
+              <input id="hideAmt" inputmode="decimal" autocomplete="off" placeholder="0" />
+              <select id="hideDenom" aria-label="Currency"><option value="uusdc">USDC</option><option value="uzbr">ZBR</option></select>
+            </div>
+            <p class="hint" id="hideHint"></p>
+          </div>
+          <button class="btn go" type="submit" id="btnHide">Make it private</button>
+        </form>
+        <div id="hideOut" aria-live="polite"></div>
+        <button class="btn quiet" type="button" id="btnNotes" hidden>Show my private money</button>
+        <div id="notesBox" hidden>
+          <h2>Your private money</h2>
+          <ul class="rows" id="notes"></ul>
+        </div>
+        <details class="more">
+          <summary>How it stays private</summary>
+          <div class="more-body" id="privateDetails"></div>
+        </details>
+      </div>
+
+      <div role="tabpanel" id="p-agents" aria-labelledby="t-agents" hidden>
+        <p>Let an AI agent pay for things on your behalf. It can never go over the limits you set, and you can stop it any time.</p>
+        <ul class="rows" id="agents"></ul>
+        <form id="agentForm" class="stack" novalidate>
+          <div class="field" id="handleField">
+            <label for="agentHandle">Your username</label>
+            <input id="agentHandle" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="yourname" />
+            <p class="hint">Agents act under your name, so you need one first. People can also pay you with it.</p>
+          </div>
+          <div class="field">
+            <label for="agentName">Agent’s name</label>
+            <input id="agentName" autocomplete="off" placeholder="Shopping agent" maxlength="64" />
+          </div>
+          <div class="pair">
+            <div class="field"><label for="agentTx">Most per payment</label><div class="affix"><input id="agentTx" inputmode="decimal" value="50" /><span>USDC</span></div></div>
+            <div class="field"><label for="agentDay">Most per day</label><div class="affix"><input id="agentDay" inputmode="decimal" value="100" /><span>USDC</span></div></div>
+          </div>
+          <details class="more">
+            <summary>More options</summary>
+            <div class="more-body stack">
+              <div class="pair">
+                <div class="field"><label for="agentTxZbr">Per payment</label><div class="affix"><input id="agentTxZbr" inputmode="decimal" value="5" /><span>ZBR</span></div></div>
+                <div class="field"><label for="agentDayZbr">Per day</label><div class="affix"><input id="agentDayZbr" inputmode="decimal" value="10" /><span>ZBR</span></div></div>
+              </div>
+              <div class="field">
+                <label for="agentAddr">Agent’s address</label>
+                <input class="mono" id="agentAddr" autocomplete="off" spellcheck="false" placeholder="Leave empty to make a new one" />
+              </div>
+            </div>
+          </details>
+          <button class="btn go" type="submit" id="btnAgent">Add agent</button>
+        </form>
+        <div id="agentOut" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="activity" id="activityBox" hidden>
+      <h2>Recent activity</h2>
+      <ul class="rows" id="activity"></ul>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span id="netStatus" role="status">Connecting…</span>
+    <span class="app-footer-links">
+      <button class="link" type="button" id="settingsBtn">Network settings</button>
+      <a href="/docs/DEVNET_QUICKSTART.md">Developer guide</a>
+    </span>
+  </footer>
+  <script type="module" src="./app-shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+name: Devnet / Testnet Bug Report
+description: Report a non-security bug in zabrad, @zabra/sdk, Playground, Explorer, Faucet, or Devnet ops.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security issue?** Do NOT post vulnerabilities here — email `security@zabra.com` privately (see `SECURITY.md`).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - zabrad (chain node / consensus)
+        - x/confidential or zabra-stark
+        - x/issuer (stablecoin)
+        - x/settlement or x/kya
+        - Governance guard
+        - "@zabra/sdk / wallet.zabra.com / @zabra/snap"
+        - RPC Gateway / Explorer / Faucet
+        - Docs / Deploy scripts
+    validations:
+      required: true
+  - type: input
+    id: network
+    attributes:
+      label: Network / Chain ID
+      placeholder: zabra-devnet-1 / zabra-testnet-1 / localnet
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include tx hashes, block heights, or error messages if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Output
+      render: shell

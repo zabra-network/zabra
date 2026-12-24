@@ -1,0 +1,15 @@
+[package]
+name = "zabra-token-core"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Pure, zero-dependency, Lean-4-verifiable fungible token core for Zabra L1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[profile.release]
+overflow-checks = true
+
+[profile.dev]
+overflow-checks = true

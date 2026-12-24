@@ -1,0 +1,64 @@
+name: Release zabrad Binaries
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: linux-amd64
+          - os: macos-14
+            target: darwin-arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: chain/go.sum
+      - name: Build libzabra_stark.a and zabra-stark-cli
+        working-directory: crypto/zabra-stark
+        run: cargo build --release
+      - name: Build zabrad
+        working-directory: chain
+        env:
+          CGO_ENABLED: "1"
+        run: go build -o ../build/zabrad ./cmd/zabrad
+      - name: Package archive and checksum
+        run: |
+          mkdir -p dist
+          cp crypto/zabra-stark/target/release/zabra-stark-cli build/zabra-stark-cli
+          tar -C build -czf "dist/zabrad-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" zabrad zabra-stark-cli
+          (cd dist && shasum -a 256 *.tar.gz > "SHA256SUMS-${{ matrix.target }}.txt")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zabrad-${{ matrix.target }}
+          path: dist/*
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Combine checksums
+        run: cat artifacts/SHA256SUMS-*.txt > artifacts/SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/*.tar.gz
+            artifacts/SHA256SUMS.txt

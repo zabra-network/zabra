@@ -1,0 +1,28 @@
+services:
+  zabrad:
+    image: zabra-network/zabrad:latest
+    container_name: zabra-validator
+    restart: unless-stopped
+    command:
+      - start
+      - --home=/zabra
+      - --minimum-gas-prices=0.0025uzbr
+      - --block-executor=block-stm
+      - --block-stm-workers=16
+      - --block-stm-pre-estimate=true
+    volumes:
+      - ${ZABRA_HOME:-~/.zabra}:/zabra
+    ports:
+      # P2P only on validators; keep RPC (26657), REST (1317), gRPC (9090) private behind sentry/VPN
+      - "26656:26656"
+      - "127.0.0.1:26657:26657"
+      - "127.0.0.1:9090:9090"
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "5"

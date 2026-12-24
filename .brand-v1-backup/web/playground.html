@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra Devnet Playground — Embedded PQ Wallet &amp; Private USD</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "@noble/post-quantum/": "/vendor/@noble/post-quantum/",
+        "@noble/hashes/": "/vendor/@noble/hashes/",
+        "@noble/curves/": "/vendor/@noble/curves/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="pg-shell">
+    <header class="pg-header">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <a class="pg-brand" href="./index.html">
+          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="#FFFFFF"/>
+            <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="#34D399"/>
+          </svg>
+          <span class="brand-wordmark">ZABRA</span>
+        </a>
+        <span class="pg-badge">Devnet Playground • PQ + WASM STARK</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span class="pg-status" id="netStatus">Connecting…</span>
+        <a class="pg-btn pg-btn-ghost" style="text-decoration:none;" href="./explorer.html">Explorer</a>
+        <a class="pg-btn pg-btn-ghost" style="text-decoration:none;" href="../docs/DEVNET_QUICKSTART.md">Quickstart Docs</a>
+      </div>
+    </header>
+
+    <section class="pg-netbar" aria-label="Network Endpoints">
+      <div class="pg-field">
+        <label for="restUrl">REST Endpoint</label>
+        <input class="pg-input" id="restUrl" value="/rest" />
+      </div>
+      <div class="pg-field">
+        <label for="faucetUrl">Faucet Endpoint</label>
+        <input class="pg-input" id="faucetUrl" value="/faucet" />
+      </div>
+      <div class="pg-field">
+        <label for="chainId">Chain ID</label>
+        <input class="pg-input" id="chainId" value="zabra-local-1" />
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <button class="pg-btn pg-btn-primary" id="btnRefresh">Sync State</button>
+      </div>
+    </section>
+
+    <main class="pg-grid">
+      <!-- 1. Embedded Post-Quantum Wallet -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>1. Embedded PQ Wallet</h2>
+          <span class="pg-status" id="walletBadge">Locked</span>
+        </div>
+        <p class="pg-sub">
+          Derives <strong>ML-DSA-65</strong> (signer), <strong>ML-KEM-768</strong> (encryption), and <strong>STARK</strong> keys locally in your browser. Zero extensions required; attaches <code>window.zabra</code>.
+        </p>
+        <div class="pg-field">
+          <label for="walletPass">Vault Passphrase (AES-256-GCM / PBKDF2-210k)</label>
+          <input class="pg-input" id="walletPass" type="password" placeholder="min 6 characters" value="zabra-devnet-2026" />
+        </div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn-primary" id="btnCreateVault">Create Vault</button>
+          <button class="pg-btn pg-btn-white" id="btnUnlockVault">Unlock Vault</button>
+          <button class="pg-btn pg-btn-ghost" id="btnPasskeyCreate">Use Passkey (PRF)</button>
+          <button class="pg-btn pg-btn-ghost" id="btnIsolatedConnect">Open wallet.zabra.com Popup</button>
+          <button class="pg-btn pg-btn-ghost" id="btnExportVault" disabled>Export JSON</button>
+        </div>
+        <div class="pg-metrics">
+          <div class="pg-metric"><div class="k">Address</div><div class="v" id="walletAddr" style="font-size:11.5px;">—</div></div>
+          <div class="pg-metric"><div class="k">ZBR Balance</div><div class="v" id="balZbr">0.00</div></div>
+          <div class="pg-metric"><div class="k">USDC Balance</div><div class="v" id="balUsdc">0.00</div></div>
+        </div>
+        <div class="pg-mono" id="kemPreview">ML-KEM-768 pubkey: —</div>
+      </section>
+
+      <!-- 2. Dual-Asset Faucet -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>2. Dual-Asset Faucet</h2>
+          <span class="pg-status" id="faucetBadge">Checking…</span>
+        </div>
+        <p class="pg-sub">
+          Drips native <strong>100 ZBR</strong> (gas &amp; staking) + <strong>1,000 test USDC</strong> (<code>uusdc</code>) in one atomic post-quantum transaction.
+        </p>
+        <div class="pg-field">
+          <label for="faucetAddr">Recipient Address</label>
+          <input class="pg-input" id="faucetAddr" placeholder="zabra1..." />
+        </div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn-primary" id="btnDrip">Drip 100 ZBR + 1,000 USDC</button>
+        </div>
+        <div class="pg-metrics">
+          <div class="pg-metric"><div class="k">Block Height</div><div class="v" id="statHeight">—</div></div>
+          <div class="pg-metric"><div class="k">USDC Buyback Pool</div><div class="v" id="statBuyback">0</div></div>
+          <div class="pg-metric"><div class="k">USDC Staker Fees</div><div class="v" id="statStakerUsdc">0</div></div>
+        </div>
+        <div class="pg-mono" id="faucetInfo">Faucet pool: —</div>
+      </section>
+
+      <!-- 3. Multi-Denom Commercial Settlement -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>3. Commercial Settlement (x/settlement)</h2>
+          <span class="pg-status ok">0.50% Fee</span>
+        </div>
+        <p class="pg-sub">
+          Zero-oracle split: <strong>50% stakers</strong> (real USD yield), <strong>30% treasury</strong>, <strong>20% burn</strong> (<code>uzbr</code>) or <strong>zbr_buyback_pool</strong> (<code>uusdc</code> — never burned).
+        </p>
+        <div class="pg-row">
+          <div class="pg-field">
+            <label for="settleDenom">Denom</label>
+            <select class="pg-select" id="settleDenom">
+              <option value="uusdc">uusdc (Stablecoin USD)</option>
+              <option value="uzbr">uzbr (Native ZBR)</option>
+            </select>
+          </div>
+          <div class="pg-field">
+            <label for="settleAmt">Amount (base units, 1e6 = 1.00)</label>
+            <input class="pg-input" id="settleAmt" value="40000000" />
+          </div>
+        </div>
+        <div class="pg-field">
+          <label for="settleRecipient">Recipient (zabra1...)</label>
+          <input class="pg-input" id="settleRecipient" placeholder="Defaults to self for demo" />
+        </div>
+        <div class="pg-split" id="settlePreview">Preview: —</div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn-primary" id="btnSettle" disabled>Sign &amp; Settle (ML-DSA-65)</button>
+        </div>
+      </section>
+
+      <!-- 4. Private Shielded USD (Browser WASM STARK) -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>4. Private Shielded USD (WASM STARK)</h2>
+          <span class="pg-status" id="wasmBadge">WASM idle</span>
+        </div>
+        <p class="pg-sub">
+          Generates a real <strong>Winterfell Poseidon2 ZK-STARK</strong> proof inside browser WebAssembly (~604 KB, 128 CSPRNG blinding rows) and seals an <strong>ML-KEM-768</strong> memo.
+        </p>
+        <div class="pg-row">
+          <div class="pg-field">
+            <label for="privDenom">Isolated Pool</label>
+            <select class="pg-select" id="privDenom">
+              <option value="uusdc">uusdc (Private USD)</option>
+              <option value="uzbr">uzbr (Private ZBR)</option>
+            </select>
+          </div>
+          <div class="pg-field">
+            <label for="privAmt">Shield Amount (base units)</label>
+            <input class="pg-input" id="privAmt" value="10000000" />
+          </div>
+        </div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn-primary" id="btnShield" disabled>Step 1: Shield Note</button>
+          <button class="pg-btn pg-btn-white" id="btnPrivTransfer" disabled>Step 2: Prove &amp; Transfer Privately</button>
+        </div>
+        <div class="pg-split" id="privStatus">Shield a note first to prove a 1-to-2 private transfer in WebAssembly.</div>
+      </section>
+
+      <!-- 5. Know Your Agent (x/kya) -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>5. Know Your Agent (x/kya)</h2>
+          <span class="pg-status">USD Spend Caps</span>
+        </div>
+        <p class="pg-sub">
+          Bind your account to a <code>@handle</code> + ML-KEM-768 public key, then delegate a bounded AI agent with dollar-denominated per-tx and daily limits.
+        </p>
+        <div class="pg-row">
+          <div class="pg-field">
+            <label for="kyaHandle">Principal Handle</label>
+            <input class="pg-input" id="kyaHandle" value="builder01" />
+          </div>
+          <div class="pg-field">
+            <label for="kyaAgentLabel">Agent Label</label>
+            <input class="pg-input" id="kyaAgentLabel" value="inference-buyer-v1" />
+          </div>
+        </div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn-primary" id="btnRegPrincipal" disabled>Register Principal</button>
+          <button class="pg-btn pg-btn-ghost" id="btnRegAgent" disabled>Spawn USD Agent ($50/tx, $100/day)</button>
+        </div>
+        <div class="pg-mono" id="kyaOut">No principal/agent registered in this session.</div>
+      </section>
+
+      <!-- 6. Live Whole-Network Audit -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>6. Live Turnstile &amp; Supply Audit</h2>
+          <span class="pg-status" id="auditBadge">Loading…</span>
+        </div>
+        <p class="pg-sub">
+          Independent verification from <code>/zabra/confidential/v1/audits</code> proving every shielded pool satisfies <code>shielded - unshielded == bank_balance</code> and global supply conservation.
+        </p>
+        <div class="pg-audit-grid" id="auditGrid"></div>
+      </section>
+
+      <!-- Activity Log -->
+      <section class="pg-card full">
+        <div class="pg-card-head">
+          <h2>Live Activity Log</h2>
+          <button class="pg-btn pg-btn-ghost" id="btnClearLog">Clear</button>
+        </div>
+        <div class="pg-log" id="activityLog"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./playground.js"></script>
+</body>
+</html>

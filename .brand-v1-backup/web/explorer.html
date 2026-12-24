@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra Explorer &amp; Audit Hub — Blocks, Turnstiles &amp; Verified Programs</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <style>
+    .ex-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .ex-table th, .ex-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      vertical-align: top;
+      word-break: break-word;
+    }
+    .ex-table th {
+      color: var(--emerald-soft);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 10.5px;
+      letter-spacing: 0.05em;
+    }
+    .ex-link {
+      color: var(--emerald-soft);
+      background: none;
+      border: 0;
+      padding: 0;
+      font-family: inherit;
+      font-size: inherit;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .ex-kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .ex-search-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+    .ex-span-full {
+      grid-column: 1 / -1;
+    }
+  </style>
+</head>
+<body>
+  <div class="pg-shell">
+    <header class="pg-header">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <a class="pg-brand" href="./index.html">
+          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="#FFFFFF"/>
+            <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="#34D399"/>
+          </svg>
+          <span class="brand-wordmark">ZABRA</span>
+        </a>
+        <span class="pg-badge">Explorer &amp; Audit Hub</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="pg-status" id="auditBadge">Auditing…</span>
+        <a class="pg-btn pg-btn-ghost" style="text-decoration:none;" href="./playground.html">Playground</a>
+        <a class="pg-btn pg-btn-ghost" style="text-decoration:none;" href="./wallet.html">Wallet</a>
+      </div>
+    </header>
+
+    <section class="pg-netbar" aria-label="Explorer Connection">
+      <div class="pg-field">
+        <label for="restUrl">REST API Endpoint</label>
+        <input class="pg-input" id="restUrl" value="/rest" />
+      </div>
+      <div class="pg-field">
+        <label for="apiKey">API Key (optional — X-Zabra-Api-Key)</label>
+        <input class="pg-input" id="apiKey" placeholder="zb_..." />
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px;">
+        <button class="pg-btn pg-btn-primary" id="btnSync">Refresh</button>
+      </div>
+      <div style="display:flex;align-items:flex-end;">
+        <span class="pg-status" id="connStatus">Ready</span>
+      </div>
+    </section>
+
+    <!-- Universal Search -->
+    <section class="pg-card" style="margin-bottom:18px;">
+      <div class="pg-card-head">
+        <h2>Search Block, Transaction, or Address</h2>
+        <span class="pg-status" id="searchHint">height • 64-hex txhash • zabra1...</span>
+      </div>
+      <div class="ex-search-row">
+        <div class="pg-field" style="margin:0;">
+          <label for="searchInput">Query</label>
+          <input class="pg-input" id="searchInput" placeholder="e.g. 42, or 64-char hex tx hash, or zabra1..." />
+        </div>
+        <button class="pg-btn pg-btn-white" id="btnSearch">Lookup</button>
+      </div>
+      <pre class="pg-mono" id="searchResult" style="margin-top:12px;max-height:360px;overflow:auto;display:none;"></pre>
+    </section>
+
+    <!-- KPI Strip -->
+    <section class="ex-kpis" aria-label="Network KPIs">
+      <div class="pg-metric"><div class="k">Chain ID</div><div class="v" id="kpiChain">—</div></div>
+      <div class="pg-metric"><div class="k">Latest Height</div><div class="v" id="kpiHeight">—</div></div>
+      <div class="pg-metric"><div class="k">Active Validators</div><div class="v" id="kpiVals">—</div></div>
+      <div class="pg-metric"><div class="k">ZBR Supply</div><div class="v" id="kpiUzbr">—</div></div>
+      <div class="pg-metric"><div class="k">USDC Supply</div><div class="v" id="kpiUusdc">—</div></div>
+      <div class="pg-metric"><div class="k">Turnstile Health</div><div class="v" id="kpiTurnstile">—</div></div>
+    </section>
+
+    <main class="pg-grid">
+      <!-- 1. Confidential Pools & Turnstiles -->
+      <section class="pg-card ex-span-full">
+        <div class="pg-card-head">
+          <h2>Confidential Pools &amp; Turnstile Health (x/confidential)</h2>
+          <span class="pg-status" id="poolCount">—</span>
+        </div>
+        <p class="pg-sub">
+          Live per-asset conservation and Turnstile solvency audited every block inside <code>EndBlocker</code>.
+        </p>
+        <div style="overflow-x:auto;">
+          <table class="ex-table" id="tblAudits">
+            <thead>
+              <tr>
+                <th>Denom</th>
+                <th>Asset ID</th>
+                <th>Shielded</th>
+                <th>Unshielded</th>
+                <th>Live Pool</th>
+                <th>Conservation</th>
+                <th>Turnstile</th>
+                <th>Paused</th>
+              </tr>
+            </thead>
+            <tbody><tr><td colspan="8">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 2. Recent Blocks -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>Recent Blocks</h2>
+          <span class="pg-status" id="blocksBadge">Latest 8</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="ex-table" id="tblBlocks">
+            <thead>
+              <tr><th>Height</th><th>Txs</th><th>Time (UTC)</th><th>Hash</th></tr>
+            </thead>
+            <tbody><tr><td colspan="4">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. Commercial Settlement & Buyback Pool -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>Commercial Settlement (x/settlement)</h2>
+          <span class="pg-status" id="settlementCount">—</span>
+        </div>
+        <p class="pg-sub">
+          Multi-denom volume, staker real-yield fees, treasury share, <code>uzbr</code> burns, and non-<code>uzbr</code> buyback-pool inflows (stablecoins are never burned).
+        </p>
+        <div style="overflow-x:auto;">
+          <table class="ex-table" id="tblSettlement">
+            <thead>
+              <tr><th>Denom</th><th>Volume</th><th>Stakers</th><th>Treasury</th><th>Burned</th><th>Buyback Pool</th></tr>
+            </thead>
+            <tbody><tr><td colspan="6">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. Regulated Native Assets (x/issuer) -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>Regulated Native Assets (x/issuer)</h2>
+          <span class="pg-status" id="issuerCount">—</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="ex-table" id="tblIssuer">
+            <thead>
+              <tr><th>Denom</th><th>Minted</th><th>Cap</th><th>Status</th><th>Issuer</th></tr>
+            </thead>
+            <tbody><tr><td colspan="5">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. Verified Programs (x/verifier) -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>Lean 4 Verified Programs (x/verifier)</h2>
+          <span class="pg-status" id="verifierCount">—</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="ex-table" id="tblVerifier">
+            <thead>
+              <tr><th>Code ID</th><th>Tier</th><th>Category</th><th>Quorum</th><th>Code Hash</th></tr>
+            </thead>
+            <tbody><tr><td colspan="5">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./explorer.js"></script>
+</body>
+</html>

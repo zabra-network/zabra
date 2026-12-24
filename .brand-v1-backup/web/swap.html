@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra Swap — Upgradeable Lean-4-Verified DEX &amp; Liquidity Pools</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "@noble/post-quantum/": "/vendor/@noble/post-quantum/",
+        "@noble/hashes/": "/vendor/@noble/hashes/",
+        "@noble/curves/": "/vendor/@noble/curves/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="pg-shell">
+    <header class="pg-header">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <a class="pg-brand" href="./index.html">
+          <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="#FFFFFF"/>
+            <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="#34D399"/>
+          </svg>
+          <span class="brand-wordmark">ZABRA</span>
+        </a>
+        <span class="pg-badge">Zabra Swap • Verified Constant-Product AMM</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span class="pg-status" id="walletStatus">No Signer</span>
+        <a class="pg-btn pg-btn-ghost" style="text-decoration:none;" href="./studio.html">Studio</a>
+        <a class="pg-btn pg-btn-ghost" style="text-decoration:none;" href="./explorer.html">Explorer</a>
+        <a class="pg-btn pg-btn-ghost" style="text-decoration:none;" href="./playground.html">Playground</a>
+      </div>
+    </header>
+
+    <section class="pg-netbar" aria-label="AMM Connection">
+      <div class="pg-field">
+        <label for="restUrl">REST Endpoint</label>
+        <input class="pg-input" id="restUrl" value="/rest" />
+      </div>
+      <div class="pg-field">
+        <label for="ammAddr">AMM Contract Address</label>
+        <input class="pg-input" id="ammAddr" placeholder="zabra1..." />
+      </div>
+      <div class="pg-field">
+        <label for="chainId">Chain ID</label>
+        <input class="pg-input" id="chainId" value="zabra-local-1" />
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;">
+        <button class="pg-btn pg-btn-primary" id="btnLoadPools">Load Pools</button>
+        <button class="pg-btn pg-btn-white" id="btnUnlock">Unlock Vault</button>
+        <button class="pg-btn pg-btn-ghost" id="btnIsolated">wallet.zabra.com</button>
+      </div>
+    </section>
+
+    <main class="pg-grid">
+      <!-- 1. Swap -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>1. Swap Native Assets</h2>
+          <span class="pg-status ok">k-Invariant Proven</span>
+        </div>
+        <div class="pg-grid" style="grid-template-columns:1fr 1fr;gap:10px;margin:0;">
+          <div class="pg-field"><label for="swPoolId">Pool ID</label><input class="pg-input" id="swPoolId" value="1" /></div>
+          <div class="pg-field"><label for="swDenom">Offer Denom</label><input class="pg-input" id="swDenom" value="uusdc" /></div>
+          <div class="pg-field"><label for="swAmt">Offer Amount (base units)</label><input class="pg-input" id="swAmt" value="10000" /></div>
+          <div class="pg-field"><label for="swSlip">Max Slippage (bps)</label><input class="pg-input" id="swSlip" value="100" /></div>
+        </div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn-ghost" id="btnQuote">Simulate Quote</button>
+          <button class="pg-btn pg-btn-primary" id="btnSwap">Execute Swap</button>
+        </div>
+        <div class="pg-mono" id="swapOut">Enter AMM address and pool ID to simulate or swap.</div>
+      </section>
+
+      <!-- 2. Create Pool / Add & Remove Liquidity -->
+      <section class="pg-card">
+        <div class="pg-card-head">
+          <h2>2. Create Pool &amp; Liquidity</h2>
+          <span class="pg-status">0.25% LP / 0.05% Protocol</span>
+        </div>
+        <div class="pg-grid" style="grid-template-columns:1fr 1fr;gap:10px;margin:0;">
+          <div class="pg-field"><label for="lpDenomA">Denom A</label><input class="pg-input" id="lpDenomA" value="uusdc" /></div>
+          <div class="pg-field"><label for="lpAmtA">Amount A (base units)</label><input class="pg-input" id="lpAmtA" value="100000" /></div>
+          <div class="pg-field"><label for="lpDenomB">Denom B</label><input class="pg-input" id="lpDenomB" value="uzbr" /></div>
+          <div class="pg-field"><label for="lpAmtB">Amount B (base units)</label><input class="pg-input" id="lpAmtB" value="100000" /></div>
+        </div>
+        <div class="pg-grid" style="grid-template-columns:1fr 1fr;gap:10px;margin:0;">
+          <div class="pg-field"><label for="lpPoolId">Pool ID (Add / Remove)</label><input class="pg-input" id="lpPoolId" value="1" /></div>
+          <div class="pg-field"><label for="lpShares">LP Shares (Remove)</label><input class="pg-input" id="lpShares" value="10000" /></div>
+        </div>
+        <div class="pg-actions">
+          <button class="pg-btn pg-btn-primary" id="btnCreatePool">Create Pool</button>
+          <button class="pg-btn pg-btn-white" id="btnAddLp">Add Liquidity</button>
+          <button class="pg-btn pg-btn-ghost" id="btnRemoveLp">Remove Liquidity</button>
+        </div>
+        <div class="pg-mono" id="lpOut">Locks 1,000 MINIMUM_LIQUIDITY on pool creation to prevent inflation attacks.</div>
+      </section>
+
+      <!-- 3. Active Pools -->
+      <section class="pg-card" style="grid-column:1 / -1;">
+        <div class="pg-card-head">
+          <h2>3. Active Pools</h2>
+          <span class="pg-status" id="poolCount">0 pools</span>
+        </div>
+        <div class="pg-mono" id="poolsList" style="max-height:280px;overflow:auto;">Click "Load Pools" once AMM contract address is set.</div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./swap.js"></script>
+</body>
+</html>

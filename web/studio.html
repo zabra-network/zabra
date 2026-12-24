@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra Create</title>
+  <meta name="description" content="Make your own token or a collection of digital items." />
+  <meta name="theme-color" content="#00863D" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "@noble/post-quantum/": "/vendor/@noble/post-quantum/",
+        "@noble/hashes/": "/vendor/@noble/hashes/",
+        "@noble/curves/": "/vendor/@noble/curves/"
+      }
+    }
+  </script>
+</head>
+<body class="app">
+  <header class="app-header">
+    <div class="app-bar">
+      <a class="logo" href="./index.html" aria-label="Zabra home"><img src="./assets/zabra-wordmark-white.svg" width="129" height="27" alt="Zabra" /></a>
+      <nav class="app-nav" aria-label="Apps">
+        <a href="./playground.html" data-app="pay">Pay</a>
+        <a href="./swap.html" data-app="swap">Swap</a>
+        <a href="./studio.html" data-app="create">Create</a>
+        <a href="./explorer.html" data-app="explorer">Explorer</a>
+      </nav>
+      <button class="btn white small" type="button" id="accountBtn">Sign in</button>
+    </div>
+  </header>
+
+  <main class="app-main single" data-page="create" data-module="./studio.js">
+    <h1>Make something of your own</h1>
+
+    <section class="panel" id="createTabs">
+      <div class="tabs" role="tablist" aria-label="What do you want to make?">
+        <button role="tab" type="button" id="t-token" data-tab="token" aria-controls="p-token">Token</button>
+        <button role="tab" type="button" id="t-items" data-tab="items" aria-controls="p-items">Collectibles</button>
+      </div>
+
+      <div role="tabpanel" id="p-token" aria-labelledby="t-token">
+        <p>Points, credits, club memberships. It works everywhere on Zabra as soon as you make it.</p>
+        <form id="tokenForm" class="stack" novalidate>
+          <div class="field"><label for="tkName">Name</label><input id="tkName" autocomplete="off" placeholder="Coffee Club" maxlength="64" /></div>
+          <div class="pair">
+            <div class="field"><label for="tkSymbol">Symbol</label><input id="tkSymbol" autocomplete="off" placeholder="COFFEE" maxlength="12" /></div>
+            <div class="field"><label for="tkAmount">How many</label><input id="tkAmount" inputmode="decimal" autocomplete="off" value="1,000,000" /></div>
+          </div>
+          <details class="more">
+            <summary>More options</summary>
+            <div class="more-body stack">
+              <div class="field"><label for="tkMax">Most that can ever exist</label><input id="tkMax" inputmode="decimal" autocomplete="off" placeholder="Same as above" /><p class="hint">Set this higher to make more later. Enter 0 for no limit.</p></div>
+              <div class="pair">
+                <div class="field"><label for="tkDecimals">Decimal places</label><input id="tkDecimals" inputmode="numeric" value="6" /></div>
+                <div class="field"><label for="tkId">Network ID</label><input class="mono" id="tkId" autocomplete="off" spellcheck="false" placeholder="From the symbol" /></div>
+              </div>
+              <div class="field"><label for="tkUri">Link to more information</label><input id="tkUri" type="url" autocomplete="off" placeholder="https://" /></div>
+            </div>
+          </details>
+          <button class="btn go" type="submit" id="btnToken">Create token</button>
+        </form>
+        <div id="tokenOut" aria-live="polite"></div>
+      </div>
+
+      <div role="tabpanel" id="p-items" aria-labelledby="t-items" hidden>
+        <p>Tickets, passes, art, deeds. Each one is unique and has one owner.</p>
+        <form id="itemsForm" class="stack" novalidate>
+          <div class="field"><label for="clName">Collection name</label><input id="clName" autocomplete="off" placeholder="Founding Passes" maxlength="64" /></div>
+          <div class="pair">
+            <div class="field"><label for="clSymbol">Symbol</label><input id="clSymbol" autocomplete="off" placeholder="PASS" maxlength="12" /></div>
+            <div class="field"><label for="clMax">How many at most</label><input id="clMax" inputmode="numeric" autocomplete="off" value="1,000" /></div>
+          </div>
+          <details class="more">
+            <summary>More options</summary>
+            <div class="more-body stack">
+              <div class="pair">
+                <div class="field"><label for="clRoyalty">Your share of resales</label><div class="affix"><input id="clRoyalty" inputmode="decimal" value="2.5" /><span>%</span></div><p class="hint">Up to 10%</p></div>
+                <div class="field"><label for="clHandle">Your username</label><input id="clHandle" autocomplete="off" placeholder="Optional" /></div>
+              </div>
+              <p class="hint">Enter 0 above for a collection with no limit.</p>
+            </div>
+          </details>
+          <button class="btn go" type="submit" id="btnItems">Create collection</button>
+        </form>
+        <div id="itemsOut" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="activity" id="mine" hidden>
+      <h2>Yours</h2>
+      <ul class="rows" id="mineList"></ul>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span id="netStatus" role="status">Connecting…</span>
+    <span class="app-footer-links">
+      <button class="link" type="button" id="settingsBtn">Network settings</button>
+      <a href="/docs/DEVNET_QUICKSTART.md">Developer guide</a>
+    </span>
+  </footer>
+  <script type="module" src="./app-shell.js"></script>
+</body>
+</html>

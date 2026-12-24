@@ -1,0 +1,119 @@
+syntax = "proto3";
+package zabra.disclosure.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/zabra-network/zabra/chain/x/disclosure/types";
+
+// DisclosureRecord commits an encrypted envelope hash and ciphertext pointer
+// without exposing plaintext invoice, credential, or agent workflow data.
+message DisclosureRecord {
+  uint64 id = 1;
+  string owner = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string counterparty = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payload_hash = 4;
+  string ciphertext_uri = 5;
+  int64 created_at_height = 6;
+}
+
+// DisclosureGrant stores an owner-issued voluntary disclosure wrapped key
+// (ML-KEM-768 encapsulated DEK) for an auditor, regulator, or counterparty.
+message DisclosureGrant {
+  uint64 record_id = 1;
+  string grantee = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes wrapped_key = 3;
+  string scope = 4;
+  int64 granted_at_height = 5;
+  int64 expires_at_height = 6;
+  bool revoked = 7;
+}
+
+// GenesisState defines the x/disclosure module's genesis state.
+message GenesisState {
+  uint64 next_record_id = 1;
+  repeated DisclosureRecord records = 2 [(gogoproto.nullable) = false];
+  repeated DisclosureGrant grants = 3 [(gogoproto.nullable) = false];
+}
+
+// Msg defines the x/disclosure Msg service.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  rpc CommitEnvelope(MsgCommitEnvelope) returns (MsgCommitEnvelopeResponse);
+  rpc GrantDisclosure(MsgGrantDisclosure) returns (MsgGrantDisclosureResponse);
+  rpc RevokeDisclosure(MsgRevokeDisclosure) returns (MsgRevokeDisclosureResponse);
+}
+
+message MsgCommitEnvelope {
+  option (cosmos.msg.v1.signer) = "owner";
+  string owner = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string counterparty = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payload_hash = 3;
+  string ciphertext_uri = 4;
+}
+
+message MsgCommitEnvelopeResponse {
+  uint64 record_id = 1;
+  DisclosureRecord record = 2 [(gogoproto.nullable) = false];
+}
+
+message MsgGrantDisclosure {
+  option (cosmos.msg.v1.signer) = "owner";
+  string owner = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 record_id = 2;
+  string grantee = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes wrapped_key = 4;
+  string scope = 5;
+  int64 expires_at_height = 6;
+}
+
+message MsgGrantDisclosureResponse {
+  DisclosureGrant grant = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgRevokeDisclosure {
+  option (cosmos.msg.v1.signer) = "owner";
+  string owner = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 record_id = 2;
+  string grantee = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+}
+
+message MsgRevokeDisclosureResponse {}
+
+// Query defines the x/disclosure gRPC querier service.
+service Query {
+  rpc Record(QueryRecordRequest) returns (QueryRecordResponse) {
+    option (google.api.http).get = "/zabra/disclosure/v1/records/{record_id}";
+  }
+  rpc Grant(QueryGrantRequest) returns (QueryGrantResponse) {
+    option (google.api.http).get = "/zabra/disclosure/v1/records/{record_id}/grants/{grantee}";
+  }
+  rpc GrantsByGrantee(QueryGrantsByGranteeRequest) returns (QueryGrantsByGranteeResponse) {
+    option (google.api.http).get = "/zabra/disclosure/v1/grantees/{grantee}/grants";
+  }
+}
+
+message QueryRecordRequest {
+  uint64 record_id = 1;
+}
+message QueryRecordResponse {
+  DisclosureRecord record = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryGrantRequest {
+  uint64 record_id = 1;
+  string grantee = 2;
+}
+message QueryGrantResponse {
+  DisclosureGrant grant = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryGrantsByGranteeRequest {
+  string grantee = 1;
+}
+message QueryGrantsByGranteeResponse {
+  repeated DisclosureGrant grants = 1 [(gogoproto.nullable) = false];
+}

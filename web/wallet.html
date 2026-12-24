@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- The hash allows exactly the import map below and nothing else inline. If you edit the map, update the hash
+       here, in scripts/zabra_playground_server.ts and in deploy/devnet/Caddyfile. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-jkqtG0uvC75DDW7yoprbvD+A/qIgXIzDmnWCn5bEZK4='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; object-src 'none'; base-uri 'none';" />
+  <title>Zabra Wallet</title>
+  <meta name="theme-color" content="#00863D" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./playground.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "@noble/post-quantum/": "/vendor/@noble/post-quantum/",
+        "@noble/hashes/": "/vendor/@noble/hashes/",
+        "@noble/curves/": "/vendor/@noble/curves/"
+      }
+    }
+  </script>
+</head>
+<body class="app wallet">
+  <header class="app-header">
+    <div class="app-bar">
+      <a class="logo" href="./index.html" aria-label="Zabra home"><img src="./assets/zabra-wordmark-white.svg" width="129" height="27" alt="Zabra" /></a>
+      <span class="app-name">Wallet</span>
+    </div>
+  </header>
+  <main class="wallet-main" id="view"></main>
+  <script type="module" src="./wallet.js"></script>
+</body>
+</html>

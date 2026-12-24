@@ -1,0 +1,107 @@
+name: Zabra L1 CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust-stark:
+    name: Rust STARK & WASM Prover
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            crypto/zabra-stark
+            crypto/zabra-stark-wasm
+      - name: Test zabra-stark (release)
+        working-directory: crypto/zabra-stark
+        run: cargo test --release
+      - name: Build zabra-stark-wasm
+        working-directory: crypto/zabra-stark-wasm
+        run: cargo build --release --target wasm32-unknown-unknown
+
+  go-chain:
+    name: Go Chain Tests & Build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+          cache-dependency-path: chain/go.sum
+      - name: Build libzabra_stark.a
+        working-directory: crypto/zabra-stark
+        run: cargo build --release
+      - name: Run Go unit tests
+        working-directory: chain
+        env:
+          CGO_ENABLED: "1"
+        run: go test ./...
+      - name: Build zabrad binary
+        working-directory: chain
+        env:
+          CGO_ENABLED: "1"
+        run: go build -o ../build/zabrad ./cmd/zabrad
+
+  programs-and-lean4:
+    name: Rust Programs & Lean 4 Proofs
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Test all 5 pure-core Rust crates
+        run: |
+          for p in zabra-escrow zabra-vault zabra-token zabra-nft zabra-amm; do
+            cargo test --manifest-path "programs/${p}/core/Cargo.toml" --lib
+          done
+      - name: Build all 5 CosmWasm contracts
+        run: |
+          for p in zabra-escrow zabra-vault zabra-token zabra-nft zabra-amm; do
+            (cd "programs/${p}/contract" && cargo build --release --target wasm32-unknown-unknown)
+          done
+      - name: Install Lean 4.37.1 and verify all 6 formal specs
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.1
+          export PATH="${HOME}/.elan/bin:${PATH}"
+          lean programs/zabra-escrow/verification/EscrowSpec.lean
+          lean programs/zabra-vault/verification/VaultSpec.lean
+          lean programs/zabra-token/verification/TokenSpec.lean
+          lean programs/zabra-nft/verification/NftSpec.lean
+          lean programs/zabra-amm/verification/AmmSpec.lean
+          lean programs/zabra-confidential/verification/ConfidentialPoolSpec.lean
+
+  sdk-and-examples:
+    name: TypeScript SDK & Starter Examples
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - name: Install, typecheck, build, and test @zabra/sdk
+        working-directory: sdk
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test
+      - name: Run runnable starter examples (--demo)
+        run: |
+          node --experimental-strip-types examples/01-private-usd-payment.ts
+          node --experimental-strip-types examples/02-ai-agent-kya-commerce.ts
+          node --experimental-strip-types examples/03-token-and-amm-launch.ts

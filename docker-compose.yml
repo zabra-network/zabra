@@ -1,0 +1,47 @@
+# 4-validator Docker Compose localnet for Zabra L1 (ML-DSA-65 + Block-STM)
+# Run `./scripts/localnet.sh --init-only` first to populate .localnet/node{0..3}
+services:
+  node0:
+    build: .
+    image: zabra-network/zabrad:latest
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr"]
+    volumes:
+      - ./.localnet/node0:/zabra
+    ports:
+      - "26656:26656"
+      - "26657:26657"
+      - "1317:1317"
+      - "9090:9090"
+
+  node1:
+    image: zabra-network/zabrad:latest
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr"]
+    volumes:
+      - ./.localnet/node1:/zabra
+    ports:
+      - "26666:26656"
+      - "26667:26657"
+      - "1318:1317"
+      - "9091:9090"
+
+  node2:
+    image: zabra-network/zabrad:latest
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr"]
+    volumes:
+      - ./.localnet/node2:/zabra
+    ports:
+      - "26676:26656"
+      - "26677:26657"
+      - "1319:1317"
+      - "9092:9090"
+
+  node3:
+    image: zabra-network/zabrad:latest
+    command: ["start", "--home", "/zabra", "--minimum-gas-prices", "0uzbr"]
+    volumes:
+      - ./.localnet/node3:/zabra
+    ports:
+      - "26686:26656"
+      - "26687:26657"
+      - "1320:1317"
+      - "9093:9090"

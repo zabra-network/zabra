@@ -1,0 +1,54 @@
+# Zabra L1 Public Devnet & Isolated Wallet Reverse Proxy (Automatic HTTPS + Strict CSP)
+# Point DNS A records for *.devnet.zabra.com and wallet.zabra.com to your host(s).
+
+wallet.zabra.com {
+  reverse_proxy playground:4600
+  rewrite / /wallet.html
+  header {
+    Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-jkqtG0uvC75DDW7yoprbvD+A/qIgXIzDmnWCn5bEZK4='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.devnet.zabra.com https://rpc.devnet.zabra.com; frame-ancestors 'none'; object-src 'none'; base-uri 'none';"
+    X-Frame-Options "DENY"
+    Referrer-Policy "no-referrer"
+    X-Content-Type-Options "nosniff"
+  }
+}
+
+rpc.devnet.zabra.com {
+  reverse_proxy rpc-gateway:4700
+  header {
+    Access-Control-Allow-Origin "*"
+    Access-Control-Allow-Methods "GET, POST, OPTIONS"
+    Access-Control-Allow-Headers "Content-Type, X-Zabra-Api-Key, Authorization"
+  }
+}
+
+api.devnet.zabra.com {
+  reverse_proxy rpc-gateway:4700
+  header {
+    Access-Control-Allow-Origin "*"
+    Access-Control-Allow-Methods "GET, POST, OPTIONS"
+    Access-Control-Allow-Headers "Content-Type, X-Zabra-Api-Key, Authorization"
+  }
+}
+
+explorer.devnet.zabra.com {
+  reverse_proxy playground:4600
+  rewrite / /explorer.html
+}
+
+studio.devnet.zabra.com {
+  reverse_proxy playground:4600
+  rewrite / /studio.html
+}
+
+swap.devnet.zabra.com {
+  reverse_proxy playground:4600
+  rewrite / /swap.html
+}
+
+faucet.devnet.zabra.com {
+  reverse_proxy faucet:4500
+}
+
+play.devnet.zabra.com {
+  reverse_proxy playground:4600
+}

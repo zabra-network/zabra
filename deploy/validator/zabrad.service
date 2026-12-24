@@ -1,0 +1,20 @@
+[Unit]
+Description=Zabra L1 Post-Quantum Validator Node (zabrad)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=zabra
+Group=zabra
+ExecStart=/usr/local/bin/zabrad start \
+  --home /var/lib/zabra \
+  --minimum-gas-prices 0.0025uzbr \
+  --block-executor block-stm \
+  --block-stm-workers 16 \
+  --block-stm-pre-estimate true
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

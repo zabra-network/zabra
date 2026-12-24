@@ -1,0 +1,29 @@
+{
+  "name": "@zabra/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for Zabra L1 — post-quantum AI Agent Commerce (KYA), Voluntary Disclosure, Confidential Settlement & Zabra Programs",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/sdk.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@noble/post-quantum": "^0.8.1"
+  }
+}

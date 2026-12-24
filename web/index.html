@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra — Private. Programmable. Post-Quantum.</title>
+  <meta name="description" content="Zabra is built for the next century of markets and ownership. Private by default, mathematically programmable, and post-quantum from Block Zero." />
+  <meta property="og:title" content="Zabra — Private. Programmable. Post-Quantum." />
+  <meta property="og:description" content="Built for the next century of markets and ownership." />
+  <meta property="og:image" content="./assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#00863D" />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <link rel="stylesheet" href="./landing.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="logo" href="#top" aria-label="Zabra home"><img src="./assets/zabra-wordmark-white.svg" width="129" height="27" alt="Zabra" /></a>
+      <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="siteNav">Menu</button>
+      <nav class="site-nav" id="siteNav" aria-label="Primary">
+        <a href="#vision">Vision</a>
+        <a href="#pillars">Capabilities</a>
+        <a href="#markets">Markets</a>
+        <a href="../docs/DEVNET_QUICKSTART.md">Docs</a>
+        <a href="./explorer.html">Explorer</a>
+        <a href="./brand.html">Brand</a>
+      </nav>
+      <a class="btn white small" href="./playground.html">Open Zabra</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-field" id="heroField" aria-hidden="true"></div>
+      <div class="wrap">
+        <h1 class="display"><span>Private.</span> <span>Programmable.</span> <span>Post-Quantum.</span></h1>
+        <div class="hero-foot">
+          <p class="lead">Built for the next century of markets and ownership. Institutional privacy with voluntary disclosure, mathematically verified programs, and post-quantum security from Block Zero.</p>
+          <div class="actions">
+            <a class="btn white" href="./playground.html">Try it with test money</a>
+            <a class="btn" href="../docs/DEVNET_QUICKSTART.md">Builder Quickstart</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="shift" id="vision">
+      <div class="wrap">
+        <h2>The world’s markets are outgrowing the rails beneath them.</h2>
+        <div class="shift-rows">
+          <article class="shift-row">
+            <h3>Commerce now moves at machine speed</h3>
+            <p>Autonomous AI agents and global institutions transact continuously, across borders, in fractions of a second. Legacy payment rails were built for human clicks and multi-day clearing.</p>
+          </article>
+          <article class="shift-row">
+            <h3>Real markets require privacy without opacity</h3>
+            <p>Enterprises cannot broadcast vendor graphs, pricing, and treasury strategy on a transparent ledger — yet institutional capital requires clean, verifiable compliance.</p>
+          </article>
+          <article class="shift-row">
+            <h3>Ownership must outlive classical encryption</h3>
+            <p>Sensitive contracts and identities recorded today can be archived and decrypted once quantum hardware matures. Century-scale infrastructure cannot wait to upgrade.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="pillars">
+      <div class="cap-head">
+        <div class="wrap">
+          <h2>Three foundations.<br />Zero compromise.</h2>
+          <p class="lead">Designed as one cohesive network — where confidentiality, formal certainty, and quantum resilience reinforce each other from the ground up.</p>
+        </div>
+      </div>
+
+      <article class="cap private">
+        <div class="wrap">
+          <div class="text">
+            <h3>Confidential by default. Auditable by choice.</h3>
+            <p>Zabra keeps commercial agreements, invoices, and credentials encrypted away from public view. Whenever compliance, tax reporting, or counterparty verification is needed, owners grant scoped, revocable viewing keys — without ever exposing their ledger to the world.</p>
+            <ul>
+              <li>Voluntary disclosure</li>
+              <li>Zero on-chain PII</li>
+              <li>Instant key revocation</li>
+            </ul>
+          </div>
+          <div>
+            <fieldset class="keys" id="keys" aria-label="Who is looking at this invoice">
+              <label><input type="radio" name="key" value="public" />Public</label>
+              <label><input type="radio" name="key" value="auditor" checked />Tax auditor</label>
+              <label><input type="radio" name="key" value="party" />Counterparty</label>
+            </fieldset>
+            <div class="invoice" id="invoice">
+              <dl>
+                <div><dt>From</dt><dd data-for="auditor party" class="open"><b>Northwind Compute</b><i class="sealed"></i></dd></div>
+                <div><dt>To</dt><dd data-for="auditor party" class="open"><b>Halden Logistics</b><i class="sealed"></i></dd></div>
+                <div><dt>Service</dt><dd data-for="party"><b>Route model inference</b><i class="sealed"></i></dd></div>
+                <div><dt>Unit price</dt><dd data-for="party"><b>$0.0041 per call</b><i class="sealed"></i></dd></div>
+                <div><dt>Tax</dt><dd data-for="auditor party" class="open"><b>$3,976.50</b><i class="sealed"></i></dd></div>
+                <div><dt>Total</dt><dd data-for="auditor party" class="total open"><b>$52,176.50</b><i class="sealed"></i></dd></div>
+              </dl>
+            </div>
+            <p class="demo-note" id="keyNote" aria-live="polite">A key scoped to the 2026 tax audit opens the parties and the amounts. Commercial terms stay sealed. Example invoice.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="cap">
+        <div class="wrap">
+          <div class="text">
+            <h3>Software backed by mathematical proof.</h3>
+            <p>Build custom markets, vaults, and settlement logic in Rust. Zabra pairs rapid iteration with tiered formal verification — letting institutions and autonomous agents verify that critical financial invariants are mathematically proven before capital moves.</p>
+            <ul>
+              <li>Rust programs</li>
+              <li>Lean 4 assurance</li>
+              <li>On-chain attestation</li>
+            </ul>
+          </div>
+          <div>
+            <table class="rules">
+              <thead><tr><td></td><th scope="col">Payer</th><th scope="col">Recipient</th><th scope="col">Arbiter</th><th scope="col">Anyone else</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Release</th><td><span class="yes">Can</span></td><td><span class="no sealed"><em>Cannot</em></span></td><td><span class="yes">Can</span></td><td><span class="no sealed"><em>Cannot</em></span></td></tr>
+                <tr><th scope="row">Refund</th><td><span class="no sealed"><em>Cannot</em></span></td><td><span class="yes">Can</span></td><td><span class="yes">Can</span></td><td><span class="no sealed"><em>Cannot</em></span></td></tr>
+              </tbody>
+            </table>
+            <p class="demo-note">Who can move the money in an open Zabra escrow. Every “cannot” is a theorem in Lean 4, not a test that happened to pass.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="cap quantum">
+        <div class="wrap">
+          <div class="text">
+            <h3>Quantum-resilient from Block Zero.</h3>
+            <p>Every validator vote, account signature, and encrypted envelope runs on NIST post-quantum standards from day one — paired with zero-downtime key rotation and crypto-agile upgrades built to endure fifty years and beyond.</p>
+            <ul>
+              <li>NIST FIPS 203 &amp; 204</li>
+              <li>Zero classical downgrade</li>
+              <li>Crypto-agile</li>
+            </ul>
+          </div>
+          <div>
+            <svg class="lattice" id="lattice" viewBox="0 0 640 440" role="img" aria-label="A lattice of points, with a line from a free point to its nearest neighbour in the lattice"></svg>
+            <p class="demo-note">Zabra’s keys rest on lattices. Finding the nearest point is easy in two dimensions, as you can see here. In hundreds of dimensions, no efficient method is known, classical or quantum.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section id="markets">
+      <div class="wrap markets-head">
+        <h2>Infrastructure for the machine &amp; ownership economy.</h2>
+        <p class="lead">Purpose-built for autonomous software, global enterprises, and long-horizon capital.</p>
+      </div>
+      <div class="markets-grid">
+        <article class="market a">
+          <img src="./assets/art-agents.svg" alt="" loading="lazy" />
+          <div>
+            <h3>Autonomous agent economies</h3>
+            <p>Equip AI agents with verified principal identity, hard protocol-level spending limits, verified-program gating, and an instant kill switch so software can buy compute, APIs, and data safely around the clock.</p>
+          </div>
+        </article>
+        <article class="market b">
+          <img src="./assets/art-settlement.svg" alt="" loading="lazy" />
+          <div>
+            <h3>Confidential global settlement</h3>
+            <p>Settle direct payments and conditional escrows with sub-second deterministic finality and encrypted commercial receipts — keeping treasury flows and supplier relationships private.</p>
+          </div>
+        </article>
+        <article class="market c">
+          <img src="./assets/art-ownership.svg" alt="" loading="lazy" />
+          <div>
+            <h3>Mathematically verified ownership</h3>
+            <p>Deploy escrows, vaults, and market primitives whose core economic rules — value conservation, authorization, and finality — are proven mathematically rather than merely trusted.</p>
+          </div>
+        </article>
+        <article class="market d">
+          <img src="./assets/art-identity.svg" alt="" loading="lazy" />
+          <div>
+            <h3>Selective-disclosure identity</h3>
+            <p>Prove personhood, organizational authority, or regulatory standing through cryptographic commitments — sharing exact evidence only with the parties you choose, for only as long as you choose.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="endure">
+      <div class="wrap">
+        <h2>Quiet precision.<br />Institutional scale.</h2>
+        <dl class="facts">
+          <div><dt>Block 0</dt><dd>Post-quantum cryptography enforced from genesis</dd></div>
+          <div><dt>Sub-second</dt><dd>Deterministic finality via parallel execution</dd></div>
+          <div><dt>0.5%</dt><dd>Native settlement fee, zero platform tax</dd></div>
+          <div><dt>Lean 4</dt><dd>Kernel-checked proofs for critical programs</dd></div>
+        </dl>
+        <div class="specs">
+          <p>Want the full cryptography, tokenomics, formal proofs, or validator specs?</p>
+          <nav aria-label="Specifications">
+            <a href="../docs/ARCHITECTURE.md">Architecture</a>
+            <a href="../docs/FORMAL_VERIFICATION.md">Formal Verification</a>
+            <a href="../docs/TOKENOMICS.md">Tokenomics</a>
+            <a href="../docs/VALIDATORS_AND_DECENTRALIZATION.md">Validators</a>
+          </nav>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="wrap">
+        <h2>Built for the next century of markets and ownership.</h2>
+        <div class="actions">
+          <a class="btn white" href="./playground.html">Try it with test money</a>
+          <a class="btn" href="../docs/ARCHITECTURE.md">Read Documentation</a>
+        </div>
+      </div>
+      <img src="./assets/rise-stripes.svg" alt="" />
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-top">
+        <div>
+          <img src="./assets/zabra-wordmark-white.svg" width="153" height="32" alt="Zabra" />
+          <p>The sovereign foundation for autonomous markets</p>
+        </div>
+        <div>
+          <h3>Network</h3>
+          <ul>
+            <li><a href="./playground.html">Pay</a></li>
+            <li><a href="./explorer.html">Explorer</a></li>
+            <li><a href="./studio.html">Create</a></li>
+            <li><a href="./swap.html">Swap</a></li>
+            <li><a href="./wallet.html">Wallet</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Documentation</h3>
+          <ul>
+            <li><a href="../docs/ARCHITECTURE.md">Architecture</a></li>
+            <li><a href="../docs/FORMAL_VERIFICATION.md">Verification</a></li>
+            <li><a href="../docs/TOKENOMICS.md">Tokenomics</a></li>
+            <li><a href="../docs/VALIDATORS_AND_DECENTRALIZATION.md">Validators</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Brand</h3>
+          <ul>
+            <li><a href="./brand.html">Guidelines</a></li>
+            <li><a href="./assets/zabra-wordmark.svg" download>Logo SVG</a></li>
+            <li><a href="./assets/zabra-mark.svg" download>Mark SVG</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-end"><span>© 2026 Zabra Network</span><span>Private. Programmable. Post-Quantum.</span></div>
+    </div>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

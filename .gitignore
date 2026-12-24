@@ -1,0 +1,25 @@
+# Local validator & devnet state (NEVER commit keys or faucet seeds)
+.localnet/
+.devnet/
+.env
+*.env
+priv_validator_key.json
+node_key.json
+
+# Build outputs
+build/
+dist/
+**/target/
+sdk/dist/
+snap/dist/
+
+# Dependencies
+**/node_modules/
+
+# Logs, PIDs & OS files
+*.log
+*.pid
+.DS_Store
+
+# Keep prebuilt browser/Node STARK WASM artifact tracked for SDK tests & Playground
+!sdk/wasm/zabra_stark_wasm.wasm

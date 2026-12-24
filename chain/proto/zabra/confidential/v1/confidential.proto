@@ -1,0 +1,285 @@
+syntax = "proto3";
+package zabra.confidential.v1;
+
+import "cosmos/msg/v1/msg.proto";
+import "cosmos_proto/cosmos.proto";
+import "gogoproto/gogo.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/zabra-network/zabra/chain/x/confidential/types";
+
+// AssetConfig configures an isolated confidential shielded pool for one denom.
+message AssetConfig {
+  string denom = 1;
+  uint64 asset_id = 2;
+  string max_outflow_per_window = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  uint64 outflow_window_blocks = 4;
+  string max_per_block_mint = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  bool track_mint_cap = 6;
+}
+
+// Params configures the post-quantum shielded note pools, hard outflow circuit
+// breakers, and whole-network per-block supply conservation ceilings.
+message Params {
+  bool enabled = 1;
+  uint32 min_security_bits = 2;
+  string max_outflow_per_window_uzbr = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  uint64 outflow_window_blocks = 4;
+  string max_per_block_mint_uzbr = 5 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  repeated string guardians = 6;
+  repeated AssetConfig supported_assets = 7 [(gogoproto.nullable) = false];
+}
+
+// PoolState tracks one asset's shielded pool Turnstile counters, rolling outflow
+// circuit breaker, and Merkle tree head.
+message PoolState {
+  string total_shielded_uzbr = 1 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_unshielded_uzbr = 2 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string window_unshielded_uzbr = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  int64 window_start_height = 4;
+  uint64 next_leaf_index = 5;
+  bytes current_root = 6;
+  bool paused = 7;
+  string pause_reason = 8;
+  string denom = 9;
+  uint64 asset_id = 10;
+}
+
+// SupplyAuditState tracks whole-network public supply conservation across blocks for one asset.
+message SupplyAuditState {
+  string genesis_supply_uzbr = 1 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string last_supply_uzbr = 2 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string cumulative_minted_uzbr = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string cumulative_burned_uzbr = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  int64 last_audited_height = 5;
+  bool conservation_ok = 6;
+  bool turnstile_ok = 7;
+  string last_audit_error = 8;
+  string denom = 9;
+}
+
+// EncryptedNote stores the public commitment alongside its ML-KEM-768 encrypted
+// memo and optional voluntary auditor viewing key wrapper.
+message EncryptedNote {
+  uint64 leaf_index = 1;
+  bytes commitment = 2;
+  bytes encrypted_memo = 3;
+  bytes wrapped_key = 4;
+  int64 created_at_height = 5;
+  string denom = 6;
+}
+
+// GenesisState defines the x/confidential module's genesis state.
+message GenesisState {
+  Params params = 1 [(gogoproto.nullable) = false];
+}
+
+// Msg defines the x/confidential Msg service.
+service Msg {
+  option (cosmos.msg.v1.service) = true;
+
+  rpc Shield(MsgShield) returns (MsgShieldResponse);
+  rpc ConfidentialTransfer(MsgConfidentialTransfer) returns (MsgConfidentialTransferResponse);
+  rpc Unshield(MsgUnshield) returns (MsgUnshieldResponse);
+  rpc PausePool(MsgPausePool) returns (MsgPausePoolResponse);
+  rpc UnpausePool(MsgUnpausePool) returns (MsgUnpausePoolResponse);
+}
+
+message MsgShield {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 amount_uzbr = 2;
+  bytes blinding = 3;
+  bytes owner_pk_hash = 4;
+  bytes encrypted_memo = 5;
+  bytes wrapped_key = 6;
+  string denom = 7;
+}
+
+message MsgShieldResponse {
+  uint64 leaf_index = 1;
+  bytes commitment = 2;
+  bytes merkle_root = 3;
+}
+
+message MsgConfidentialTransfer {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bytes merkle_root = 2;
+  bytes nullifier = 3;
+  bytes cm_out1 = 4;
+  bytes cm_out2 = 5;
+  bytes stark_proof = 6;
+  bytes encrypted_memo_1 = 7;
+  bytes wrapped_key_1 = 8;
+  bytes encrypted_memo_2 = 9;
+  bytes wrapped_key_2 = 10;
+  string denom = 11;
+}
+
+message MsgConfidentialTransferResponse {
+  uint64 leaf_index_1 = 1;
+  uint64 leaf_index_2 = 2;
+  bytes merkle_root = 3;
+}
+
+message MsgUnshield {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string recipient = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  uint64 amount_uzbr = 3;
+  bytes merkle_root = 4;
+  bytes nullifier = 5;
+  bytes cm_out1 = 6;
+  bytes cm_out2 = 7;
+  bytes stark_proof = 8;
+  bytes change_encrypted_memo_1 = 9;
+  bytes change_wrapped_key_1 = 10;
+  bytes change_encrypted_memo_2 = 11;
+  bytes change_wrapped_key_2 = 12;
+  string denom = 13;
+}
+
+message MsgUnshieldResponse {
+  uint64 leaf_index_1 = 1;
+  uint64 leaf_index_2 = 2;
+  bytes merkle_root = 3;
+}
+
+message MsgPausePool {
+  option (cosmos.msg.v1.signer) = "sender";
+  string sender = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string reason = 2;
+  string denom = 3;
+}
+
+message MsgPausePoolResponse {}
+
+message MsgUnpausePool {
+  option (cosmos.msg.v1.signer) = "authority";
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string denom = 2;
+}
+
+message MsgUnpausePoolResponse {}
+
+// Query defines the x/confidential gRPC querier service.
+service Query {
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/zabra/confidential/v1/params";
+  }
+  rpc Audit(QueryAuditRequest) returns (QueryAuditResponse) {
+    option (google.api.http).get = "/zabra/confidential/v1/audit";
+  }
+  rpc AllAudits(QueryAllAuditsRequest) returns (QueryAllAuditsResponse) {
+    option (google.api.http).get = "/zabra/confidential/v1/audits";
+  }
+  rpc MerklePath(QueryMerklePathRequest) returns (QueryMerklePathResponse) {
+    option (google.api.http).get = "/zabra/confidential/v1/merkle-path/{leaf_index}";
+  }
+  rpc Nullifier(QueryNullifierRequest) returns (QueryNullifierResponse) {
+    option (google.api.http).get = "/zabra/confidential/v1/nullifiers/{nullifier_hex}";
+  }
+  rpc Note(QueryNoteRequest) returns (QueryNoteResponse) {
+    option (google.api.http).get = "/zabra/confidential/v1/notes/{leaf_index}";
+  }
+}
+
+message QueryParamsRequest {}
+message QueryParamsResponse {
+  Params params = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAuditRequest {
+  string denom = 1;
+}
+message QueryAuditResponse {
+  PoolState pool_state = 1 [(gogoproto.nullable) = false];
+  SupplyAuditState supply_audit = 2 [(gogoproto.nullable) = false];
+  string live_pool_balance_uzbr = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string live_global_supply_uzbr = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+}
+
+message QueryAllAuditsRequest {}
+message QueryAllAuditsResponse {
+  repeated QueryAuditResponse audits = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryMerklePathRequest {
+  uint64 leaf_index = 1;
+  string denom = 2;
+}
+message QueryMerklePathResponse {
+  uint64 leaf_index = 1;
+  bytes commitment = 2;
+  repeated bytes siblings = 3;
+  bytes root = 4;
+}
+
+message QueryNullifierRequest {
+  string nullifier_hex = 1;
+  string denom = 2;
+}
+message QueryNullifierResponse {
+  bool spent = 1;
+}
+
+message QueryNoteRequest {
+  uint64 leaf_index = 1;
+  string denom = 2;
+}
+message QueryNoteResponse {
+  EncryptedNote note = 1 [(gogoproto.nullable) = false];
+}

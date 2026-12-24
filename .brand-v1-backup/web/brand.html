@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zabra — Brand Identity System</title>
+  <meta name="description" content="Official brand identity, deeper financial green palette, monolithic Z mark, typography, and voice guidelines for Zabra." />
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./brand.css" />
+  <style>
+    .book-hero {
+      padding-top: calc(var(--nav-height) + clamp(3.5rem, 8vw, 6.5rem));
+      padding-bottom: clamp(3.5rem, 6vw, 5.5rem);
+      background:
+        radial-gradient(ellipse 68% 62% at 82% 24%, rgba(23, 105, 78, 0.42), transparent 65%),
+        var(--zabra-void);
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .book-hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+      gap: 3rem;
+      align-items: end;
+    }
+
+    .meta-card {
+      padding: 1.5rem 1.75rem;
+      border-radius: var(--radius-md);
+      background: rgba(10, 46, 34, 0.42);
+      border: 1px solid var(--border-dark);
+      display: grid;
+      gap: 1rem;
+    }
+
+    .meta-row span {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--zabra-sage);
+    }
+
+    .meta-row strong {
+      display: block;
+      margin-top: 0.2rem;
+      font-weight: 500;
+      font-size: 0.94rem;
+      color: var(--zabra-white);
+    }
+
+    .logo-grid {
+      margin-top: 2.75rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    .logo-tile {
+      position: relative;
+      min-height: 240px;
+      border-radius: var(--radius-lg);
+      padding: 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border-dark);
+    }
+
+    .logo-tile.void { background: var(--zabra-void); color: var(--zabra-white); }
+    .logo-tile.reserve { background: var(--zabra-reserve); color: var(--zabra-white); }
+    .logo-tile.white { background: var(--zabra-white); color: var(--zabra-reserve); border-color: var(--border-light); }
+    .logo-tile.surface { background: var(--zabra-surface); color: var(--zabra-ink); border-color: var(--border-light); }
+
+    .tile-caption {
+      position: absolute;
+      left: 1.25rem;
+      right: 1.25rem;
+      bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      opacity: 0.68;
+    }
+
+    .downloads {
+      margin-top: 1.25rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .dl-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 1.15rem;
+      border-radius: var(--radius-sm);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-dark);
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .dl-card:hover {
+      border-color: var(--border-dark-hover);
+      background: rgba(15, 70, 52, 0.42);
+    }
+
+    .dl-card small {
+      display: block;
+      font-weight: 400;
+      font-size: 0.74rem;
+      color: var(--zabra-sage);
+      margin-top: 0.15rem;
+    }
+
+    /* Palette */
+    .ratio-bar {
+      margin-top: 2.5rem;
+      height: 52px;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      display: flex;
+      border: 1px solid var(--border-light);
+    }
+
+    .ratio-seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.76rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .swatch-grid {
+      margin-top: 2rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1.1rem;
+    }
+
+    .swatch-card {
+      background: var(--zabra-white);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: transform 200ms var(--ease), box-shadow 200ms var(--ease);
+    }
+
+    .swatch-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 36px rgba(6, 23, 17, 0.08);
+    }
+
+    .swatch-top {
+      height: 110px;
+      padding: 0.8rem 0.95rem;
+      display: flex;
+      align-items: flex-end;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .swatch-info {
+      padding: 0.95rem 1rem 1.05rem;
+    }
+
+    .swatch-name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.94rem;
+      color: var(--zabra-ink);
+    }
+
+    .swatch-token {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--zabra-muted);
+      margin: 0.15rem 0 0.5rem;
+    }
+
+    .swatch-role {
+      margin: 0;
+      font-size: 0.82rem;
+      line-height: 1.48;
+      color: var(--zabra-muted);
+    }
+
+    .copy-pill {
+      margin-top: 0.75rem;
+      background: var(--zabra-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-pill);
+      padding: 0.3rem 0.75rem;
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--zabra-reserve);
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .copy-pill:hover {
+      background: var(--zabra-reserve);
+      color: var(--zabra-white);
+    }
+
+    /* Typography */
+    .type-stack {
+      margin-top: 2.5rem;
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .type-card {
+      padding: 2rem 2.25rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-dark);
+      background: rgba(10, 46, 34, 0.3);
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 2rem;
+      align-items: center;
+    }
+
+    .type-label strong {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--zabra-glow);
+      font-weight: 500;
+    }
+
+    .type-label span {
+      display: block;
+      margin-top: 0.3rem;
+      font-size: 0.82rem;
+      color: var(--zabra-sage);
+      line-height: 1.55;
+    }
+
+    /* Principles */
+    .principles-grid {
+      margin-top: 2.5rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+    }
+
+    .principle-box {
+      padding: 2rem 2.2rem;
+      border-radius: var(--radius-md);
+      background: var(--zabra-white);
+      border: 1px solid var(--border-light);
+    }
+
+    .principle-box h3 {
+      margin: 0 0 1rem;
+      font-family: var(--font-display);
+      font-size: 1.32rem;
+      font-weight: 500;
+      color: var(--zabra-ink);
+    }
+
+    .principle-box ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.8rem;
+    }
+
+    .principle-box li {
+      font-size: 0.94rem;
+      line-height: 1.55;
+      color: var(--zabra-muted);
+      padding-left: 1.35rem;
+      position: relative;
+    }
+
+    .principle-box.do li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      color: var(--zabra-emerald);
+      font-weight: 600;
+    }
+
+    .principle-box.dont li::before {
+      content: "×";
+      position: absolute;
+      left: 0;
+      color: #b54747;
+      font-weight: 600;
+    }
+
+    @media (max-width: 960px) {
+      .book-hero-grid,
+      .logo-grid,
+      .downloads,
+      .swatch-grid,
+      .type-card,
+      .principles-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header solid">
+    <div class="container nav-inner">
+      <a class="brand-link" href="./index.html" aria-label="Zabra Home">
+        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="#FFFFFF"/>
+          <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="#34D399"/>
+        </svg>
+        <span class="brand-wordmark">ZABRA</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="./index.html#vision">Vision</a>
+        <a href="./index.html#pillars">Capabilities</a>
+        <a href="./index.html#markets">Markets</a>
+        <a href="./brand.html" class="active">Brand</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-glass btn-sm" href="./index.html">← Landing Page</a>
+      </div>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle Menu" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M3 6H17M3 10H17M3 14H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-nav" id="mobileNav">
+    <a href="./index.html">Landing Page</a>
+    <a href="#mark">Identity Mark</a>
+    <a href="#palette">Color Palette</a>
+    <a href="#typography">Typography</a>
+    <a href="#voice">Voice &amp; Principles</a>
+  </div>
+
+  <main>
+    <section class="book-hero">
+      <div class="container book-hero-grid">
+        <div>
+          <span class="kicker"><span class="kicker-dot"></span>Brand Identity System</span>
+          <h1 class="display-heading" style="font-size: clamp(2.8rem, 6vw, 4.9rem); color: var(--zabra-white); margin-top: 1.2rem;">
+            Modern authority.<br />Deep financial green.
+          </h1>
+          <p class="section-lead">
+            Zabra’s visual language pairs velvety reserve green with crisp gallery white, luminous emerald refraction, and razor-sharp geometric typography.
+          </p>
+        </div>
+
+        <div class="meta-card">
+          <div class="meta-row"><span>Lead Color</span><strong>Reserve Green · #0A2E22</strong></div>
+          <div class="meta-row"><span>Mark</span><strong>Monolithic Z Aperture</strong></div>
+          <div class="meta-row"><span>Positioning</span><strong>Private. Programmable. Post&#8209;Quantum.</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 MARK -->
+    <section id="mark" class="section-deep section-pad">
+      <div class="container">
+        <span class="kicker"><span class="kicker-dot"></span>01 · Brand Mark</span>
+        <h2 class="section-heading">The Monolithic Z</h2>
+        <p class="section-lead">
+          Two interlocking beveled planes separated by a crisp 45° selective-disclosure aperture — sealed from the outside, opening cleanly for authorized view keys. Frameless, modern, unmistakable at every scale.
+        </p>
+
+        <div class="logo-grid">
+          <div class="logo-tile void">
+            <img src="./assets/zabra-wordmark.svg" alt="Zabra Primary Wordmark" style="width: 240px; max-width: 100%;" />
+            <div class="tile-caption"><span>Primary Lockup</span><span>On Void #030D0A</span></div>
+          </div>
+          <div class="logo-tile reserve">
+            <img src="./assets/zabra-app-icon.svg" alt="Zabra App Icon" style="width: 96px; height: 96px;" />
+            <div class="tile-caption"><span>App &amp; Avatar Icon</span><span>Reserve Gradient</span></div>
+          </div>
+          <div class="logo-tile white">
+            <svg viewBox="0 0 64 64" fill="none" style="width: 88px; height: 88px;" aria-label="Zabra Mark on White">
+              <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="#0A2E22"/>
+              <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="#17694E"/>
+            </svg>
+            <div class="tile-caption"><span>On Gallery White</span><span>#0A2E22 + #17694E</span></div>
+          </div>
+          <div class="logo-tile surface">
+            <svg viewBox="0 0 64 64" fill="none" style="width: 88px; height: 88px;" aria-label="Zabra Monochrome Mark">
+              <path d="M10 11H54V21.5L34.5 34.5H19.5L36 21.5H10V11Z" fill="#061711"/>
+              <path d="M29.5 29.5H44.5L28 42.5H54V53H10V42.5L29.5 29.5Z" fill="#061711" fill-opacity="0.68"/>
+            </svg>
+            <div class="tile-caption"><span>Monochrome</span><span>Single-Ink Print</span></div>
+          </div>
+        </div>
+
+        <div class="downloads">
+          <a class="dl-card" href="./assets/zabra-wordmark.svg" download>
+            <span>Wordmark<small>zabra-wordmark.svg</small></span>
+            <span style="color:var(--zabra-glow);">↓</span>
+          </a>
+          <a class="dl-card" href="./assets/zabra-mark.svg" download>
+            <span>Adaptive Mark<small>zabra-mark.svg</small></span>
+            <span style="color:var(--zabra-glow);">↓</span>
+          </a>
+          <a class="dl-card" href="./assets/zabra-app-icon.svg" download>
+            <span>App Tile Icon<small>zabra-app-icon.svg</small></span>
+            <span style="color:var(--zabra-glow);">↓</span>
+          </a>
+          <a class="dl-card" href="./assets/og-card.svg" download>
+            <span>Social Card<small>og-card.svg (1200×630)</small></span>
+            <span style="color:var(--zabra-glow);">↓</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 PALETTE -->
+    <section id="palette" class="section-surface section-pad">
+      <div class="container">
+        <span class="kicker"><span class="kicker-dot"></span>02 · Color System</span>
+        <h2 class="section-heading">Deeper Financial Green</h2>
+        <p class="section-lead">
+          Rich, sovereign forest and emerald tones anchor the brand, balanced by crisp gallery white for effortless clarity and a restrained luminous green strictly for signal accents.
+        </p>
+
+        <div class="ratio-bar" aria-label="Brand color ratio">
+          <div class="ratio-seg" style="width: 58%; background: #061B14; color: #FFFFFF;">58% Deep Green Canvas</div>
+          <div class="ratio-seg" style="width: 24%; background: #0A2E22; color: #6EE7B7;">24% Reserve</div>
+          <div class="ratio-seg" style="width: 14%; background: #FFFFFF; color: #061711; border-left: 1px solid #E5EAE8;">14% White</div>
+          <div class="ratio-seg" style="width: 4%; background: #34D399; color: #030D0A;">4%</div>
+        </div>
+
+        <div class="swatch-grid" id="swatchGrid"></div>
+      </div>
+    </section>
+
+    <!-- 03 TYPOGRAPHY -->
+    <section id="typography" class="section-dark section-pad">
+      <div class="container">
+        <span class="kicker"><span class="kicker-dot"></span>03 · Typography</span>
+        <h2 class="section-heading">Sculptural clarity.</h2>
+        <p class="section-lead">
+          Tight, architectural geometric display type paired with clean neutral sans for effortless reading across flagship pages and technical documentation.
+        </p>
+
+        <div class="type-stack">
+          <div class="type-card">
+            <div class="type-label">
+              <strong>Display · Plus Jakarta Sans</strong>
+              <span>Weight 500 · Tracking -0.04em<br />Used for headlines &amp; monumental statements</span>
+            </div>
+            <div class="display-heading" style="font-size: clamp(1.9rem, 3.5vw, 3.1rem); color: var(--zabra-white);">
+              Private. Programmable. <span style="color: var(--zabra-glow);">Post&#8209;Quantum.</span>
+            </div>
+          </div>
+
+          <div class="type-card">
+            <div class="type-label">
+              <strong>Body · Inter</strong>
+              <span>Weights 400 &amp; 500<br />Line-height 1.62 · Narrative &amp; UI</span>
+            </div>
+            <p style="margin:0; font-size: clamp(1rem, 1.5vw, 1.22rem); color: var(--zabra-mist); max-width: 52ch;">
+              Built for the next century of markets and ownership — where autonomous software and global institutions transact with privacy and mathematical certainty.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 VOICE -->
+    <section id="voice" class="section-surface section-pad">
+      <div class="container">
+        <span class="kicker"><span class="kicker-dot"></span>04 · Voice &amp; Restraint</span>
+        <h2 class="section-heading">Visionary on the surface.<br />Rigorous underneath.</h2>
+
+        <div class="principles-grid">
+          <div class="principle-box do">
+            <h3>What Zabra Always Does</h3>
+            <ul>
+              <li>Leads with <strong>Private. Programmable. Post-Quantum.</strong> and century-scale market vision.</li>
+              <li>Keeps flagship surfaces spacious, executive, and jargon-free — reserving protocol mechanics and CLI references for documentation.</li>
+              <li>Uses deep financial green (<code>#030D0A</code> → <code>#0F4634</code>) and crisp gallery white as dominant surfaces.</li>
+              <li>Speaks with calm conviction grounded in real capabilities, never hype.</li>
+            </ul>
+          </div>
+          <div class="principle-box dont">
+            <h3>What Zabra Avoids</h3>
+            <ul>
+              <li>Dumping protobuf names, byte budgets, or dense tables onto marketing or landing pages.</li>
+              <li>Dated 1990s bank-brochure beige, heavy gold borders, or loud neon cyberpunk aesthetics.</li>
+              <li>Overclaiming "unbreakable forever" — frame longevity as NIST post-quantum standards from Block 0 with crypto-agile upgrades.</li>
+              <li>Cluttering layouts with unnecessary badges, borders, or speculative return language.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="margin-top:0; padding-top:0; border-top:0;">
+        <span>Zabra Brand Identity System · Tokens in <code>web/brand.css</code></span>
+        <a href="./index.html" style="color: var(--zabra-glow);">Back to Zabra Landing →</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const SWATCHES = [
+      { name: "Emerald Void", token: "--zabra-void", hex: "#030D0A", role: "Deepest hero and footer canvas.", dark: true },
+      { name: "Velvet Forest", token: "--zabra-deep", hex: "#061B14", role: "Primary dark financial green surface.", dark: true },
+      { name: "Reserve Green", token: "--zabra-reserve", hex: "#0A2E22", role: "Lead Zabra brand anchor and proof band.", dark: true },
+      { name: "Architectural Emerald", token: "--zabra-emerald", hex: "#0F4634", role: "Elevated cards, gradients, and hover states.", dark: true },
+      { name: "Jade Structure", token: "--zabra-jade", hex: "#17694E", role: "Atmospheric light gradients and secondary planes.", dark: true },
+      { name: "Signal Emerald", token: "--zabra-signal", hex: "#34D399", role: "≤4% luminous highlight for dots and light beams.", dark: false },
+      { name: "Gallery White", token: "--zabra-white", hex: "#FFFFFF", role: "Crisp high-contrast breathing bands & dark-mode type.", dark: false },
+      { name: "Forest Ink", token: "--zabra-ink", hex: "#061711", role: "Primary high-contrast typography on white.", dark: true },
+    ];
+
+    const toast = document.getElementById("toast");
+    let timer;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(timer);
+      timer = setTimeout(() => toast.classList.remove("show"), 1800);
+    }
+
+    const grid = document.getElementById("swatchGrid");
+    SWATCHES.forEach((s) => {
+      const el = document.createElement("article");
+      el.className = "swatch-card";
+      const fg = s.dark ? "rgba(255,255,255,0.85)" : "rgba(6,23,17,0.85)";
+      el.innerHTML = `
+        <div class="swatch-top" style="background:${s.hex}; color:${fg};">${s.hex}</div>
+        <div class="swatch-info">
+          <div class="swatch-name">${s.name}</div>
+          <div class="swatch-token">${s.token}</div>
+          <p class="swatch-role">${s.role}</p>
+          <button class="copy-pill" type="button" data-copy="${s.hex}">Copy Hex</button>
+        </div>
+      `;
+      grid.appendChild(el);
+    });
+
+    grid.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-copy]");
+      if (!btn) return;
+      const val = btn.getAttribute("data-copy");
+      navigator.clipboard?.writeText(val).catch(() => {});
+      showToast(`Copied ${val}`);
+    });
+
+    const toggle = document.getElementById("navToggle");
+    const mobileNav = document.getElementById("mobileNav");
+    toggle?.addEventListener("click", () => {
+      const open = mobileNav.classList.toggle("open");
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+  </script>
+</body>
+</html>

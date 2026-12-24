@@ -1,0 +1,169 @@
+package cli
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/spf13/cobra"
+
+	"cosmossdk.io/math"
+
+	"github.com/cosmos/cosmos-sdk/client"
+	"github.com/cosmos/cosmos-sdk/client/flags"
+	"github.com/cosmos/cosmos-sdk/client/tx"
+
+	"github.com/zabra-network/zabra/chain/x/settlement/types"
+)
+
+func GetTxCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:                        types.ModuleName,
+		Short:                      "Confidential-receipt settlement & escrow transactions",
+		DisableFlagParsing:         true,
+		SuggestionsMinimumDistance: 2,
+		RunE:                       client.ValidateCmd,
+	}
+
+	cmd.AddCommand(
+		cmdSettle(),
+		cmdCreateEscrow(),
+		cmdReleaseEscrow(),
+		cmdRefundEscrow(),
+	)
+	return cmd
+}
+
+func cmdSettle() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "settle [recipient] [amount-uzbr]",
+		Short: "Settle a payment (enforces x/kya caps for agents, splits 0.5% protocol fee)",
+		Args:  cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			amount, ok := math.NewIntFromString(args[1])
+			if !ok {
+				return fmt.Errorf("invalid amount-uzbr: %s", args[1])
+			}
+			receiptHash, _ := cmd.Flags().GetString("receipt-hash")
+			denom, _ := cmd.Flags().GetString("denom")
+			discStr, _ := cmd.Flags().GetString("disclosure-record-id")
+			var discID uint64
+			if discStr != "" {
+				discID, err = strconv.ParseUint(discStr, 10, 64)
+				if err != nil {
+					return fmt.Errorf("invalid disclosure-record-id: %w", err)
+				}
+			}
+			msg := &types.MsgSettle{
+				Payer:              clientCtx.GetFromAddress().String(),
+				Recipient:          args[0],
+				AmountUzbr:         amount,
+				ReceiptHash:        receiptHash,
+				DisclosureRecordId: discID,
+				Denom:              denom,
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	cmd.Flags().String("denom", types.DefaultFeeDenom, "Whitelisted settlement denom (e.g. uzbr, uusdc)")
+	cmd.Flags().String("receipt-hash", "", "SHA-256 commitment hash of the off-chain encrypted receipt")
+	cmd.Flags().String("disclosure-record-id", "0", "Optional x/disclosure record ID")
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func cmdCreateEscrow() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "create-escrow [recipient] [arbiter] [amount-uzbr]",
+		Short: "Lock funds in a conditional SLA escrow",
+		Args:  cobra.ExactArgs(3),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			amount, ok := math.NewIntFromString(args[2])
+			if !ok {
+				return fmt.Errorf("invalid amount-uzbr: %s", args[2])
+			}
+			receiptHash, _ := cmd.Flags().GetString("receipt-hash")
+			denom, _ := cmd.Flags().GetString("denom")
+			discStr, _ := cmd.Flags().GetString("disclosure-record-id")
+			var discID uint64
+			if discStr != "" {
+				discID, err = strconv.ParseUint(discStr, 10, 64)
+				if err != nil {
+					return fmt.Errorf("invalid disclosure-record-id: %w", err)
+				}
+			}
+			msg := &types.MsgCreateEscrow{
+				Payer:              clientCtx.GetFromAddress().String(),
+				Recipient:          args[0],
+				Arbiter:            args[1],
+				AmountUzbr:         amount,
+				ReceiptHash:        receiptHash,
+				DisclosureRecordId: discID,
+				Denom:              denom,
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	cmd.Flags().String("denom", types.DefaultFeeDenom, "Whitelisted escrow denom (e.g. uzbr, uusdc)")
+	cmd.Flags().String("receipt-hash", "", "SHA-256 commitment hash of the SLA envelope")
+	cmd.Flags().String("disclosure-record-id", "0", "Optional x/disclosure record ID")
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func cmdReleaseEscrow() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "release-escrow [escrow-id]",
+		Short: "Release an escrow to the recipient (splits protocol settlement fee)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			id, err := strconv.ParseUint(args[0], 10, 64)
+			if err != nil {
+				return fmt.Errorf("invalid escrow-id: %w", err)
+			}
+			msg := &types.MsgReleaseEscrow{
+				Sender:   clientCtx.GetFromAddress().String(),
+				EscrowId: id,
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func cmdRefundEscrow() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "refund-escrow [escrow-id]",
+		Short: "Refund an open escrow back to the payer",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			id, err := strconv.ParseUint(args[0], 10, 64)
+			if err != nil {
+				return fmt.Errorf("invalid escrow-id: %w", err)
+			}
+			msg := &types.MsgRefundEscrow{
+				Sender:   clientCtx.GetFromAddress().String(),
+				EscrowId: id,
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
