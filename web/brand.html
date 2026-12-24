@@ -14,7 +14,8 @@
   <style>
     .intro { background: var(--zabra-green); color: var(--zabra-white); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .intro > div { padding: clamp(48px, 7vw, 112px) var(--gutter); }
-    .intro h1 { font-size: clamp(38px, 5.3vw, 84px); }
+    @media (min-width: 1441px) { .intro > div { padding-left: max(var(--gutter), calc(100% - 720px + var(--gutter))); } }
+    .intro h1 { font-size: clamp(38px, 5.1vw, 74px); }
     .intro .lead { margin-top: 28px; }
     .intro .actions { margin-top: 32px; }
     .intro > img { width: 100%; height: calc(100% + 1px); min-height: 300px; object-fit: cover; }
@@ -77,7 +78,7 @@
     <section class="intro">
       <div>
         <h1 class="display">Stripes hide.<br />Stripes reveal.</h1>
-        <p class="lead">A zebra’s stripes keep one animal private inside the herd, and no two sets are alike. Zabra works the same way: confidential by default, provable when you choose. The whole identity is built from that one idea.</p>
+        <p class="lead">A zebra’s stripes keep one animal private inside the herd, and no two sets are alike. Zabra works the same way: confidential on demand, provable when you choose. The whole identity is built from that one idea.</p>
         <div class="actions"><a class="btn white" href="./assets/zabra-wordmark.svg" download>Download the logo</a></div>
       </div>
       <img src="./assets/zabra-stripes.svg" alt="White stripes on Zabra green, forking and closing like a zebra’s coat" />

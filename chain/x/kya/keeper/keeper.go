@@ -10,6 +10,7 @@ import (
 
 	"github.com/cosmos/cosmos-sdk/codec"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 
 	"github.com/zabra-network/zabra/chain/x/kya/types"
 )
@@ -139,4 +140,33 @@ func (k Keeper) GetParams(ctx context.Context) (types.Params, error) {
 		return types.Params{}, err
 	}
 	return p, nil
+}
+
+// SendRestrictionFn enforces KYA agent active status (revocation kill switch),
+// expiry, denom authorization, per-tx caps, and rolling daily limits across ALL
+// outbound x/bank transfers (MsgSend, MsgMultiSend, MsgShield, Wasm funds, IBC, etc.).
+// Normal human/principal accounts return immediately with zero mutation.
+func (k Keeper) SendRestrictionFn(feeCollectorAddr sdk.AccAddress) banktypes.SendRestrictionFn {
+	return func(ctx context.Context, fromAddr, toAddr sdk.AccAddress, amt sdk.Coins) (sdk.AccAddress, error) {
+		if types.IsSpendAlreadyAuthorized(ctx) {
+			return toAddr, nil
+		}
+		if len(feeCollectorAddr) > 0 && toAddr.Equals(feeCollectorAddr) {
+			return toAddr, nil
+		}
+		fromStr := fromAddr.String()
+		isAgent, err := k.Agents.Has(ctx, fromStr)
+		if err != nil {
+			return nil, err
+		}
+		if !isAgent {
+			return toAddr, nil
+		}
+		for _, coin := range amt {
+			if _, err := k.AuthorizeAndRecordSpendDenom(ctx, fromStr, coin.Denom, coin.Amount); err != nil {
+				return nil, err
+			}
+		}
+		return toAddr, nil
+	}
 }

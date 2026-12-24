@@ -427,6 +427,9 @@ func NewZabraApp(
 	// Enforce regulated stablecoin pause & per-denom freeze across x/bank transfers
 	// without ever affecting native `uzbr` or unregistered denoms.
 	app.BankKeeper.AppendSendRestriction(app.IssuerKeeper.SendRestrictionFn)
+	// Enforce KYA agent spend caps, expiry, denom allowlists, and revocation kill switch
+	// across ALL outbound x/bank transfers (ordinary sends, shields, Wasm funds, IBC).
+	app.BankKeeper.AppendSendRestriction(app.KYAKeeper.SendRestrictionFn(authtypes.NewModuleAddress(authtypes.FeeCollectorName)))
 
 	skipUpgradeHeights := map[int64]bool{}
 	for _, h := range cast.ToIntSlice(appOpts.Get(server.FlagUnsafeSkipUpgrades)) {

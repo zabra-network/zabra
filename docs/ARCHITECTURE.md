@@ -84,7 +84,7 @@ flowchart TB
 2. The `DEK` is encapsulated using **ML-KEM-768** for the owner's public key and counterparty's public key.
 3. Only the **SHA-256 commitment hash** and ciphertext URI are committed on-chain via `x/disclosure` (`MsgCommitEnvelope`).
 4. When compliance, tax audit, or counterparty verification is required, the owner calls `MsgGrantDisclosure` with a freshly wrapped `DEK` for the auditor's ML-KEM-768 public key — **without re-encrypting historical data or exposing anything to the public**.
-5. Access grants support scoping strings, block-height expiry, and instant owner revocation (`MsgRevokeDisclosure`).
+5. Access grants support scoping strings, block-height expiry, and on-chain revocation (`MsgRevokeDisclosure`). **Important boundary:** revocation records an immutable end-of-access marker so apps and gateways stop serving the grant; cryptographically it cannot erase a plaintext copy someone already decrypted, so disclose the smallest scoped record needed.
 
 ### 3.2 Day-One Confidential Transfers & Whole-Network Auditability (`x/confidential` + `crypto/zabra-stark`)
 
@@ -137,11 +137,11 @@ Zabra keeps core identity, privacy disclosure, and commerce settlement inside **
   - `daily_spend_limit_uzbr`: Rolling 24-hour window ceiling (tracked deterministically by block height, default `17,280` blocks ≈ 24h at 5s or configurable by chain params; in localnet/high-speed configs enforced monotonically per window).
   - `expires_at_height`: Automatic authorization expiry.
   - `active`: Instant kill switch via `MsgRevokeAgent`.
-- **Atomic Enforcement:** `x/settlement` calls `kyaKeeper.AuthorizeAndRecordSpend(...)` directly during settlement so an agent **cannot** overspend or bypass a revocation, even across parallel Block-STM transactions.
+- **Atomic Enforcement:** `x/kya` registers a global `x/bank` `SendRestrictionFn` so an agent's active status (kill switch), expiry, per-tx cap, rolling daily limit, and denom allowlist are enforced across **all** outbound transfers (`MsgSend`, `MsgMultiSend`, `MsgShield`, Wasm funds, IBC) as well as `x/settlement` (with context deduplication so settled payments are never double-counted).
 
 ### 4.2 `chain/x/disclosure` — Compliant Privacy & Voluntary Disclosure
 - **Records:** Stores immutable commitments `{id, owner, counterparty, payload_hash, ciphertext_uri, created_at}` pointing to encrypted envelopes (e.g., S3, IPFS, Arweave, or private enterprise object storage).
-- **Grants:** Stores per-`(record_id, grantee)` records containing the **ML-KEM-768 wrapped DEK**, human-readable `scope` (e.g., `"tax-2026"`, `"aml-audit"`, `"dispute-resolution"`), optional `expires_at_height`, and `revoked` flag.
+- **Grants:** Stores per-`(record_id, grantee)` records containing the **ML-KEM-768 wrapped DEK**, human-readable `scope` (e.g., `"tax-2026"`, `"aml-audit"`, `"dispute-resolution"`), optional `expires_at_height`, and `revoked` flag. Revoking logs the end of permission on-chain and tells compliant apps/gateways to stop serving the grant; it cannot retroactively erase copies already opened.
 - **Queries:** Direct lookups by `record_id`, `(record_id, grantee)`, and indexed lookups for an auditor (`GrantsByGrantee`).
 
 ### 4.3 `chain/x/settlement` — Confidential-Receipt Settlement & Escrows

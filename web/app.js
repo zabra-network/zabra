@@ -21,7 +21,7 @@
   const NOTES = {
     public: "Without a key, the ledger shows that a record exists and nothing about it. Example invoice.",
     auditor: "A key scoped to the 2026 tax audit opens the parties and the amounts. Commercial terms stay sealed. Example invoice.",
-    party: "The counterparty’s key opens the full invoice. The owner can revoke it at any time. Example invoice.",
+    party: "The counterparty’s key opens the full invoice. Revoking records that access ended and stops future serving, though a copy already opened can be kept. Example invoice.",
   };
   const keys = $("keys");
   const showAs = (who) => {

@@ -164,3 +164,68 @@ func TestKYAMultiDenomSpendLimits(t *testing.T) {
 	_, err = k.AuthorizeAndRecordSpendDenom(ctx, agent, "uusdc", math.NewInt(50_000_000))
 	require.NoError(t, err)
 }
+
+func TestKYASendRestrictionEnforcesCapsAndRevocation(t *testing.T) {
+	ctx, k := setupKYAKeeper(t)
+	ms := keeper.NewMsgServerImpl(k)
+
+	alice := sdk.AccAddress([]byte("alice_principal_0001"))
+	bob := sdk.AccAddress([]byte("bob___principal_0002"))
+	agent := sdk.AccAddress([]byte("agent_autonomous_001"))
+	feeCollector := sdk.AccAddress([]byte("fee_collector_addr00"))
+	restrict := k.SendRestrictionFn(feeCollector)
+
+	kemPub, _, err := pqprivacy.GenerateKEMKeyPair()
+	require.NoError(t, err)
+	_, err = ms.RegisterPrincipal(ctx, &types.MsgRegisterPrincipal{
+		Creator:               alice.String(),
+		Handle:                "alice",
+		AttestationCommitment: "sha256:0123456789abcdef0123456789abcdef",
+		KemPubKey:             kemPub,
+	})
+	require.NoError(t, err)
+	_, err = ms.RegisterAgent(ctx, &types.MsgRegisterAgent{
+		Principal:           alice.String(),
+		AgentAddress:        agent.String(),
+		Label:               "bank-guarded",
+		MaxPerTxUzbr:        math.NewInt(5_000_000),
+		DailySpendLimitUzbr: math.NewInt(8_000_000),
+		ExpiresAtHeight:     100_000,
+	})
+	require.NoError(t, err)
+
+	// Non-agent accounts bypass limits completely.
+	to, err := restrict(ctx, bob, alice, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 999_000_000)))
+	require.NoError(t, err)
+	require.Equal(t, alice, to)
+
+	// Fee collector gas deduction is allowed.
+	_, err = restrict(ctx, agent, feeCollector, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 50_000)))
+	require.NoError(t, err)
+
+	// Pre-authorized context (from x/settlement) is skipped to avoid double-counting.
+	_, err = restrict(types.WithSpendAlreadyAuthorized(ctx), agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 5_000_000)))
+	require.NoError(t, err)
+
+	// Ordinary send within cap succeeds and records 4 ZBR.
+	_, err = restrict(ctx, agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 4_000_000)))
+	require.NoError(t, err)
+
+	// Ordinary send over per-tx cap rejected.
+	_, err = restrict(ctx, agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 6_000_000)))
+	require.ErrorIs(t, err, types.ErrAgentPerTxCapExceeded)
+
+	// Unconfigured non-uzbr denom rejected.
+	_, err = restrict(ctx, agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uusdc", 1_000)))
+	require.ErrorIs(t, err, types.ErrDenomNotAuthorized)
+
+	// Second 5 ZBR ordinary send exceeds 8 ZBR daily cap.
+	_, err = restrict(ctx, agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 5_000_000)))
+	require.ErrorIs(t, err, types.ErrAgentDailyCapExceeded)
+
+	// Revoke agent -> ALL ordinary sends immediately rejected.
+	_, err = ms.RevokeAgent(ctx, &types.MsgRevokeAgent{Principal: alice.String(), AgentAddress: agent.String()})
+	require.NoError(t, err)
+	_, err = restrict(ctx, agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 1)))
+	require.ErrorIs(t, err, types.ErrAgentInactive)
+}
