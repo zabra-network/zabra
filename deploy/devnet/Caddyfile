@@ -49,6 +49,10 @@ faucet.devnet.zabra.com {
   reverse_proxy faucet:4500
 }
 
+relay.devnet.zabra.com {
+  reverse_proxy relayer:4800
+}
+
 play.devnet.zabra.com {
   reverse_proxy playground:4600
 }

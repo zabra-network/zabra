@@ -2,7 +2,9 @@
 import {
   bytesToHex,
   computeMultiDenomFeeRouting,
+  decodePrivateAddress,
   DEFAULT_SETTLEMENT_PARAMS,
+  hexToBytes,
   msgBankSend,
   msgRegisterAgent,
   msgRegisterPrincipal,
@@ -17,13 +19,14 @@ import {
   settings, signIn, submit, success, tabs,
 } from "./app-shell.js";
 import { about, details, describe, facts, fromUnits, h, money, NATIVE, past, saveFile, shortAddr, token, toUnits } from "./messages.js";
-import { findNotes, makePrivate, makePublic, splitPrivately } from "./private-money.js";
+import { findNotes, getPrivateReceiveCode, loadProver, makePrivate, makePublic, sendPrivately, splitPrivately } from "./private-money.js";
 
 export function mount(root) {
   const $ = (id) => root.querySelector(`#${id}`);
   let notes = [];
   let notesError = null;
   let revealed = false;
+  let privateTouched = false;
   let principal = null;
   let feeParams = DEFAULT_SETTLEMENT_PARAMS;
   let shownFor = null;
@@ -65,6 +68,12 @@ export function mount(root) {
       : notesError ? "Couldn’t load" : sums.map(([d, n]) => about(n, d)).join(" + ") || "0.00 USDC";
     $("notesBox").hidden = !revealed || notes.length === 0;
     $("btnNotes").hidden = revealed || notes.length === 0;
+    if ($("btnCopyPrivate")) $("btnCopyPrivate").hidden = !account.embedded;
+    if ($("relayerNote")) {
+      $("relayerNote").textContent = network.relayer
+        ? "Relayer active — private payments hide your gas-payer address on-chain too."
+        : "Direct mode — recipient & amount are hidden, but your submitter address pays gas (start scripts/zabra_relayer.ts to hide it).";
+    }
     $("notes").replaceChildren(...notes.map((n) => {
       const out = h("div", { "aria-live": "polite" });
       return h("li", null,
@@ -89,6 +98,16 @@ export function mount(root) {
     } catch (err) { notesError = err; }
     paintPrivate();
     paintPrivateDetails();
+    // Shielded-first UX: default Send to Private automatically once user holds private funds.
+    if (!privateTouched && $("sendPrivate")) {
+      const denom = $("sendDenom")?.value || "uusdc";
+      const hasPrivate = notes.some((n) => n.denom === denom && n.amount > 0);
+      if (hasPrivate) {
+        $("sendPrivate").checked = true;
+        if ($("sendCommercial")) $("sendCommercial").checked = false;
+        paintSend();
+      }
+    }
   }
 
   /* ----- Send ----- */
@@ -106,40 +125,64 @@ export function mount(root) {
     const denom = $("sendDenom").value;
     const units = toUnits($("sendAmt").value, token(denom).decimals);
     if (units <= 0n) throw new Error("Enter an amount above zero.");
+    const isPrivate = Boolean(NATIVE[denom] && $("sendPrivate")?.checked);
     // Standard transfers are 0% protocol fee (x/bank MsgSend). Commercial settlement
     // (x/settlement MsgSettle, 0.5% fee with on-chain receipt) is strictly opt-in.
-    const commercial = Boolean(NATIVE[denom] && $("sendCommercial")?.checked);
+    const commercial = Boolean(!isPrivate && NATIVE[denom] && $("sendCommercial")?.checked);
     const split = commercial ? computeMultiDenomFeeRouting(units, denom, feeParams) : null;
-    return { denom, units, split };
+    return { denom, units, split, isPrivate };
   }
 
   function paintSend() {
     const denom = $("sendDenom").value || "uusdc";
+    const pWrap = $("sendPrivateWrap");
+    const pChk = $("sendPrivate");
     const wrap = $("sendCommercialWrap");
     const chk = $("sendCommercial");
+    if (pWrap && pChk) {
+      const allowed = Boolean(NATIVE[denom] && account.embedded);
+      pWrap.hidden = !allowed;
+      if (!allowed) pChk.checked = false;
+      if ($("sendPrivateLabel")) {
+        $("sendPrivateLabel").textContent = network.relayer
+          ? "Send privately (hidden amount, recipient & sender — relayed)"
+          : "Send privately (hidden amount & recipient; direct gas)";
+      }
+    }
     if (wrap && chk) {
-      const allowed = Boolean(NATIVE[denom]);
+      const allowed = Boolean(NATIVE[denom] && !pChk?.checked);
       wrap.hidden = !allowed;
       if (!allowed) chk.checked = false;
     }
     let hint = account.address ? `You have ${about(balances.get(denom) ?? 0n, denom)}.` : "";
     let split = null;
+    let isPrivate = false;
     try {
       const q = sendQuote();
       split = q.split;
-      if (split) {
+      isPrivate = q.isPrivate;
+      if (isPrivate) {
+        const privSum = notes.filter((n) => n.denom === denom).reduce((a, n) => a + BigInt(n.amount), 0n);
+        hint = network.relayer
+          ? `Private payment (0% fee, relayed). Private balance: ${money(privSum, denom)}.`
+          : `Private payment (0% fee, direct gas). Private balance: ${money(privSum, denom)}.`;
+      } else if (split) {
         hint = `Commercial settlement: they get ${money(split.netRecipient, denom)}. Fee is ${money(split.fee, denom)}.`;
       } else {
         hint = `Direct transfer: 0% protocol fee (network gas only).`;
       }
-      if (account.address && q.units > (balances.get(denom) ?? 0n)) hint = `You only have ${money(balances.get(denom) ?? 0n, denom)}.`;
+      if (account.address && !isPrivate && q.units > (balances.get(denom) ?? 0n)) hint = `You only have ${money(balances.get(denom) ?? 0n, denom)}.`;
     } catch { /* Nothing useful typed yet. */ }
     $("sendHint").textContent = hint;
     const pct = (feeParams.settlement_fee_bps / 100).toString();
     $("feeSplit").replaceChildren(
-      split
-        ? h("p", null, `Commercial settlement (${pct}%) is split as follows:`)
-        : h("p", null, `Standard transfers have 0% protocol fee (network gas only). Check “Commercial settlement receipt” above if you need an on-chain merchant/agent receipt or escrow (${pct}% fee).`),
+      isPrivate
+        ? h("p", null, network.relayer
+          ? "Private note-to-note transfer: 0% protocol fee. Relayed so your address never appears on-chain."
+          : "Private note-to-note transfer: 0% protocol fee. Start the confidential relayer to hide your gas-payer address too.")
+        : split
+          ? h("p", null, `Commercial settlement (${pct}%) is split as follows:`)
+          : h("p", null, `Standard transfers have 0% protocol fee (network gas only). Check “Commercial settlement receipt” above if you need an on-chain merchant/agent receipt or escrow (${pct}% fee).`),
       split && facts([
         ["People who secure the network", money(split.staker, denom)],
         ["Zabra’s shared fund", money(split.treasury, denom)],
@@ -149,12 +192,23 @@ export function mount(root) {
 
   async function findRecipient(text) {
     const s = text.trim();
-    if (!s) throw new Error("Who is it for? Enter a @username or an address.");
+    if (!s) throw new Error("Who is it for? Enter a @username, address, or zpriv: code.");
+    if (s.startsWith("zpriv:")) {
+      const priv = decodePrivateAddress(s);
+      return { address: "", label: `Private (${priv.ownerPkHashHex.slice(0, 8)}…)`, ...priv };
+    }
     if (s.startsWith("zabra1")) return { address: checkAddress(s), label: s };
     const handle = s.replace(/^@/, "").toLowerCase();
     try {
       const p = await client().getPrincipalByHandle(handle);
-      return { address: p.address, label: `@${p.handle}` };
+      const match = /^zabra-stark-pk:([0-9a-f]{64})$/i.exec(p.metadata_uri ?? "");
+      const kemHex = p.kem_pub_key_hex ?? "";
+      return {
+        address: p.address,
+        label: `@${p.handle}`,
+        ownerPkHashHex: match?.[1]?.toLowerCase(),
+        kemPublicKey: kemHex && kemHex.length === 2368 ? hexToBytes(kemHex) : undefined,
+      };
     } catch (err) {
       if (/\((404|400|500)\)/.test(err.message)) throw new Error(`Nobody has the username @${handle}.`);
       throw err;
@@ -165,8 +219,38 @@ export function mount(root) {
     e.preventDefault();
     if (!account.address) return void signIn();
     await run($("btnSend"), $("sendOut"), "Checking…", async () => {
-      const { denom, units, split } = sendQuote();
+      const { denom, units, split, isPrivate } = sendQuote();
       const to = await findRecipient($("sendTo").value);
+      if (isPrivate) {
+        if (!to.ownerPkHashHex || !to.kemPublicKey) {
+          throw new Error("To pay privately, paste their zpriv: receive code (or a @username registered with a private key).");
+        }
+        const ok = await confirmSheet({
+          title: `Send ${money(units, denom)} privately?`,
+          lines: [
+            ["To", to.label],
+            ["Protocol fee", "0%"],
+            ["Sender on-chain", network.relayer ? "Hidden (relayed)" : "Visible (no relayer)"],
+          ],
+          note: "Payments can’t be reversed.",
+          action: "Send privately",
+        });
+        if (!ok) return null;
+        $("btnSend").textContent = "Making proof…";
+        try {
+          const { res, relayed, ms } = await sendPrivately(denom, units, to.ownerPkHashHex, to.kemPublicKey, notes);
+          $("sendAmt").value = "";
+          await loadNotes();
+          paintSend();
+          return success(
+            `Sent ${money(units, denom)} privately to ${to.label} (${ms} ms${relayed ? ", relayed" : ""}).`,
+            res
+          );
+        } finally { $("btnSend").textContent = "Send"; }
+      }
+      if (!to.address) {
+        throw new Error("Enable “Send privately” to pay a zpriv: receive code.");
+      }
       const ok = await confirmSheet({
         title: `Send ${money(units, denom)}?`,
         lines: [
@@ -193,7 +277,18 @@ export function mount(root) {
   });
   $("sendAmt").addEventListener("input", paintSend);
   $("sendDenom").addEventListener("change", paintSend);
-  $("sendCommercial")?.addEventListener("change", paintSend);
+  $("sendPrivate")?.addEventListener("change", () => {
+    privateTouched = true;
+    if ($("sendPrivate").checked && $("sendCommercial")) $("sendCommercial").checked = false;
+    paintSend();
+  });
+  $("sendCommercial")?.addEventListener("change", () => {
+    if ($("sendCommercial").checked && $("sendPrivate")) {
+      privateTouched = true;
+      $("sendPrivate").checked = false;
+    }
+    paintSend();
+  });
 
   /* ----- Private ----- */
 
@@ -240,6 +335,11 @@ export function mount(root) {
   $("hideDenom").addEventListener("change", paintHide);
   $("btnReveal").addEventListener("click", () => { revealed = !revealed; paintPrivate(); });
   $("btnNotes").addEventListener("click", () => { revealed = true; paintPrivate(); });
+  $("btnCopyPrivate")?.addEventListener("click", () => {
+    void getPrivateReceiveCode()
+      .then((c) => copy(c, "Private receive code copied"))
+      .catch((err) => $("hideOut").replaceChildren(errorLine(err)));
+  });
 
   /* ----- Agents ----- */
 
@@ -301,10 +401,18 @@ export function mount(root) {
       const agentAddress = given || keys.address;
       if (!principal) {
         if (!account.kemPublicKeyHex) throw new Error("Sign in again before choosing a username.");
+        let metadataUri = "";
+        if (account.embedded?.keyring) {
+          try {
+            const pkHash = (await loadProver()).deriveOwnerPkHash(account.embedded.keyring.starkSkHex);
+            metadataUri = `zabra-stark-pk:${pkHash}`;
+          } catch { /* optional */ }
+        }
         await submit([msgRegisterPrincipal({
           creator: account.address, handle,
           attestationCommitment: `sha256:devnet-${handle}`,
           kemPubKeyHex: account.kemPublicKeyHex,
+          metadataUri,
         })]);
         principal = { handle };
       }

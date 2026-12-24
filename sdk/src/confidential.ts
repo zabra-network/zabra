@@ -206,3 +206,118 @@ export function msgPausePool(input: {
     },
   };
 }
+
+/** Canonical prefix for portable private receive codes (`zpriv:<pkHash32Hex>:<kemPub1184Hex>`). */
+export const PRIVATE_ADDRESS_PREFIX = "zpriv:";
+
+/** Encodes a recipient's STARK owner pubkey hash + ML-KEM-768 pubkey into one shareable code. */
+export function encodePrivateAddress(ownerPkHashHex: HexString, kemPublicKey: Uint8Array): string {
+  const pk = ownerPkHashHex.toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(pk)) {
+    throw new Error("ownerPkHashHex must be 32 bytes (64 hex chars)");
+  }
+  if (kemPublicKey.length !== 1184) {
+    throw new Error(`ML-KEM-768 public key must be 1184 bytes, got ${kemPublicKey.length}`);
+  }
+  return `${PRIVATE_ADDRESS_PREFIX}${pk}:${bytesToHex(kemPublicKey)}`;
+}
+
+/** Decodes and validates a `zpriv:` private receive code. */
+export function decodePrivateAddress(code: string): {
+  ownerPkHashHex: HexString;
+  kemPublicKey: Uint8Array;
+} {
+  const trimmed = code.trim();
+  if (!trimmed.startsWith(PRIVATE_ADDRESS_PREFIX)) {
+    throw new Error("Private receive code must start with 'zpriv:'");
+  }
+  const rest = trimmed.slice(PRIVATE_ADDRESS_PREFIX.length);
+  const sep = rest.indexOf(":");
+  if (sep !== 64) {
+    throw new Error("Invalid zpriv code: expected 64-hex STARK owner hash");
+  }
+  const ownerPkHashHex = rest.slice(0, sep).toLowerCase();
+  const kemHex = rest.slice(sep + 1).toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(ownerPkHashHex)) {
+    throw new Error("Invalid zpriv code: bad STARK owner hash hex");
+  }
+  if (!/^[0-9a-f]{2368}$/.test(kemHex)) {
+    throw new Error("Invalid zpriv code: expected 1184-byte ML-KEM-768 public key hex");
+  }
+  return { ownerPkHashHex, kemPublicKey: hexToBytes(kemHex) };
+}
+
+export interface RelayedTransferPayload {
+  denom?: string;
+  merkleRootHex: HexString;
+  nullifierHex: HexString;
+  cmOut1Hex: HexString;
+  cmOut2Hex: HexString;
+  starkProofHex: HexString;
+  encryptedMemo1Hex?: HexString;
+  wrappedKey1Hex?: HexString;
+  encryptedMemo2Hex?: HexString;
+  wrappedKey2Hex?: HexString;
+}
+
+export interface RelayedUnshieldPayload {
+  denom?: string;
+  recipient: Bech32Address;
+  amountUzbr: string | number | bigint;
+  merkleRootHex: HexString;
+  nullifierHex: HexString;
+  cmOut1Hex: HexString;
+  cmOut2Hex: HexString;
+  starkProofHex: HexString;
+}
+
+export interface RelayResult {
+  ok: boolean;
+  txhash: string;
+  code: number;
+  height?: string;
+  relayedBy: string;
+}
+
+export async function getRelayerHealth(relayerUrl: string): Promise<{
+  ok: boolean;
+  relayerAddress: string;
+  chainId: string;
+  relayedCount: number;
+  rejectedInvalidProofs?: number;
+}> {
+  const base = relayerUrl.replace(/\/$/, "");
+  const res = await fetch(`${base}/health`);
+  if (!res.ok) throw new Error(`Relayer health ${res.status}`);
+  return res.json();
+}
+
+export async function submitRelayedConfidentialTransfer(
+  relayerUrl: string,
+  payload: RelayedTransferPayload
+): Promise<RelayResult> {
+  const base = relayerUrl.replace(/\/$/, "");
+  const res = await fetch(`${base}/relay/transfer`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as RelayResult & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `Relayer HTTP ${res.status}`);
+  return data;
+}
+
+export async function submitRelayedUnshield(
+  relayerUrl: string,
+  payload: RelayedUnshieldPayload
+): Promise<RelayResult> {
+  const base = relayerUrl.replace(/\/$/, "");
+  const res = await fetch(`${base}/relay/unshield`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json()) as RelayResult & { error?: string };
+  if (!res.ok) throw new Error(data.error ?? `Relayer HTTP ${res.status}`);
+  return data;
+}

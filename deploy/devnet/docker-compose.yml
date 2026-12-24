@@ -95,6 +95,26 @@ services:
       - --rpc=http://rpc-sentry:26657
     networks: [zabra-internal]
 
+  relayer:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    depends_on: [rpc-sentry]
+    working_dir: /app
+    env_file:
+      - ../../.devnet/relayer.env
+    volumes:
+      - ../../sdk:/app/sdk:ro
+      - ../../scripts/zabra_relayer.ts:/app/scripts/zabra_relayer.ts:ro
+    command:
+      - node
+      - --experimental-strip-types
+      - scripts/zabra_relayer.ts
+      - --host=0.0.0.0
+      - --port=4800
+      - --rest=http://rpc-sentry:1317
+      - --rpc=http://rpc-sentry:26657
+    networks: [zabra-internal]
+
   playground:
     image: node:22-bookworm-slim
     restart: unless-stopped
@@ -112,6 +132,7 @@ services:
       - --port=4600
       - --rest=http://rpc-sentry:1317
       - --faucet=http://faucet:4500
+      - --relay=http://relayer:4800
     networks: [zabra-internal]
 
   watchtower:
