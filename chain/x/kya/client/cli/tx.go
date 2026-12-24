@@ -30,6 +30,7 @@ func GetTxCmd() *cobra.Command {
 		cmdRegisterAgent(),
 		cmdRevokeAgent(),
 		cmdSetAgentDenomLimit(),
+		cmdSweepAgent(),
 	)
 	return cmd
 }
@@ -158,6 +159,30 @@ func cmdSetAgentDenomLimit() *cobra.Command {
 			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
 		},
 	}
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func cmdSweepAgent() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "sweep-agent [agent-address]",
+		Short: "Reclaim remaining spendable balances from a revoked or expired agent to its owner",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			denom, _ := cmd.Flags().GetString("denom")
+			msg := &types.MsgSweepAgent{
+				Principal:    clientCtx.GetFromAddress().String(),
+				AgentAddress: args[0],
+				Denom:        denom,
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	cmd.Flags().String("denom", "", "Optional single denom to sweep (defaults to all spendable balances)")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

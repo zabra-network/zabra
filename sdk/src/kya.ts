@@ -76,6 +76,21 @@ export function msgRevokeAgent(input: {
   };
 }
 
+export function msgSweepAgent(input: {
+  principal: Bech32Address;
+  agentAddress: Bech32Address;
+  denom?: string;
+}): ProtoMessage {
+  return {
+    typeUrl: "/zabra.kya.v1.MsgSweepAgent",
+    value: {
+      principal: input.principal,
+      agent_address: input.agentAddress,
+      denom: input.denom ?? "",
+    },
+  };
+}
+
 export function isAgentAuthorizedForDenomAmount(
   agent: Agent,
   denom: string,

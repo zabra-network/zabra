@@ -92,7 +92,7 @@ for i in $(seq 0 $((NUM_NODES - 1))); do
   "${BINARY}" genesis add-genesis-account "${ADDR}" 1000000000000uzbr,100000000000uusdc --home "${LOCALNET_DIR}/node0"
 done
 
-for name in alice agent usdagent merchant auditor bob; do
+for name in alice merchant auditor bob; do
   ADDR="$("${BINARY}" keys show "${name}" -a --keyring-backend test --home "${LOCALNET_DIR}/node0")"
   "${BINARY}" genesis add-genesis-account "${ADDR}" 100000000000uzbr,100000000000uusdc --home "${LOCALNET_DIR}/node0"
 done

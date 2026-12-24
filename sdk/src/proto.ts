@@ -226,6 +226,13 @@ export function encodeProtoMessage(msg: ProtoMessage): Uint8Array {
         encodeFieldString(2, v.agent_address)
       );
       break;
+    case "/zabra.kya.v1.MsgSweepAgent":
+      body = concatBytes(
+        encodeFieldString(1, v.principal),
+        encodeFieldString(2, v.agent_address),
+        encodeFieldString(3, v.denom ?? "")
+      );
+      break;
     case "/zabra.disclosure.v1.MsgCommitEnvelope":
       body = concatBytes(
         encodeFieldString(1, v.owner),

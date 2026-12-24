@@ -135,6 +135,8 @@ TX_PRIN="$(tx_broadcast kya register-principal alice "sha256:0123456789abcdef012
 assert_tx_ok "4a/14 Register principal @alice" "${TX_PRIN}"
 TX_AGENT="$(tx_broadcast kya register-agent "${AGENT}" "inference-buyer-v1" 5000000 10000000 --from alice)"
 assert_tx_ok "4b/14 Register AI agent (5 ZBR/tx, 10 ZBR/day)" "${TX_AGENT}"
+assert_tx_fail "4c/14 Reject registering funded account as agent" "$(tx_broadcast kya register-agent "${BOB}" "hijack-attempt" 5000000 10000000 --from alice)"
+assert_tx_ok "4d/14 Fund fresh AI agent from alice (20 ZBR)" "$(tx_broadcast bank send "${ALICE}" "${AGENT}" 20000000uzbr --from alice)"
 
 echo "==> [5/14] Committing encrypted envelope & granting voluntary disclosure to auditor..."
 TX_COMMIT="$(tx_broadcast disclosure commit-envelope "${MERCHANT}" "deadbeef01234567deadbeef01234567" "ipfs://zabra-envelopes/inv-1.bin" --from alice)"
@@ -184,6 +186,11 @@ assert_tx_ok "7a/14 Revoke AI agent" "${TX_REV}"
 TX_AFTER_REV="$(tx_broadcast settlement settle "${MERCHANT}" 1000000 --from agent)"
 assert_tx_fail "7b/14 Revoked agent settlement rejected" "${TX_AFTER_REV}"
 assert_tx_fail "7c/14 Revoked agent ordinary bank send rejected" "$(tx_broadcast bank send "${AGENT}" "${MERCHANT}" 1000000uzbr --from agent)"
+assert_tx_ok "7c2/14 Revoked agent returns 1 ZBR directly to owner" "$(tx_broadcast bank send "${AGENT}" "${ALICE}" 1000000uzbr --from agent)"
+assert_tx_ok "7c3/14 Owner sweeps remaining balance from revoked agent" "$(tx_broadcast kya sweep-agent "${AGENT}" --from alice)"
+AGENT_LEFT="$("${BINARY}" query bank balance "${AGENT}" uzbr --node "${RPC0}" -o json | python3 -c "import sys,json; print(json.load(sys.stdin)['balance']['amount'])")"
+test "${AGENT_LEFT}" == "0"
+echo "PASS [7c4/14 Agent Recovery]: revoked agent balance after sweep = ${AGENT_LEFT} uzbr"
 
 # Verify classical secp256k1 account keys are rejected at AnteHandler CheckTx
 "${BINARY}" keys delete legacy_secp --keyring-backend test --home "${NODE0_HOME}" -y >/dev/null 2>&1 || true
@@ -565,6 +572,7 @@ BUYBACK_ADDR="$("${BINARY}" query auth module-account zbr_buyback_pool --node "$
 
 # 15a: Register active USD AI agent without uusdc cap -> MUST reject uusdc spend
 assert_tx_ok "15a/15 Register usdagent" "$(tx_broadcast kya register-agent "${USDAGENT}" "usd-compute-buyer" 5000000 10000000 --from alice)"
+assert_tx_ok "15a2/15 Fund fresh usdagent from alice" "$(tx_broadcast bank send "${ALICE}" "${USDAGENT}" 50000000uzbr,100000000uusdc --from alice)"
 assert_tx_fail "15b/15 Unconfigured uusdc spend rejected" "$(tx_broadcast settlement settle "${MERCHANT}" 1000000 --denom uusdc --from usdagent)"
 
 # 15c: Configure $50/tx, $100/day uusdc cap
