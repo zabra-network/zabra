@@ -79,3 +79,32 @@ func (qs queryServer) AllDenomStats(ctx context.Context, _ *types.QueryAllDenomS
 	}
 	return &types.QueryAllDenomStatsResponse{Stats: all}, nil
 }
+
+func (qs queryServer) BuilderStats(ctx context.Context, req *types.QueryBuilderStatsRequest) (*types.QueryBuilderStatsResponse, error) {
+	if req.BuilderId == "" {
+		return nil, types.ErrInvalidBuilderID.Wrap("builder_id cannot be empty")
+	}
+	if err := types.ValidateBuilderID(req.BuilderId); err != nil {
+		return nil, err
+	}
+	var out []types.BuilderStats
+	rng := collections.NewPrefixedPairRange[string, string](req.BuilderId)
+	if err := qs.k.BuilderStats.Walk(ctx, rng, func(_ collections.Pair[string, string], bs types.BuilderStats) (bool, error) {
+		out = append(out, bs)
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	return &types.QueryBuilderStatsResponse{Stats: out}, nil
+}
+
+func (qs queryServer) AllBuilderStats(ctx context.Context, _ *types.QueryAllBuilderStatsRequest) (*types.QueryAllBuilderStatsResponse, error) {
+	var all []types.BuilderStats
+	if err := qs.k.BuilderStats.Walk(ctx, nil, func(_ collections.Pair[string, string], bs types.BuilderStats) (bool, error) {
+		all = append(all, bs)
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	return &types.QueryAllBuilderStatsResponse{Stats: all}, nil
+}

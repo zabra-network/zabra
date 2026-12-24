@@ -11,4 +11,5 @@ var (
 	ErrUnauthorized     = sdkerrors.Register(ModuleName, 6, "unauthorized")
 	ErrDisclosureMissing = sdkerrors.Register(ModuleName, 7, "referenced disclosure record does not exist")
 	ErrDenomNotAllowed   = sdkerrors.Register(ModuleName, 8, "settlement denom is not whitelisted")
+	ErrInvalidBuilderID  = sdkerrors.Register(ModuleName, 9, "invalid builder_id")
 )

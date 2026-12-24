@@ -47,6 +47,7 @@ type Keeper struct {
 	Escrows       collections.Map[uint64, types.Escrow]
 	Stats         collections.Item[types.Stats]
 	DenomStats    collections.Map[string, types.DenomStats]
+	BuilderStats  collections.Map[collections.Pair[string, string], types.BuilderStats]
 }
 
 func NewKeeper(
@@ -72,6 +73,7 @@ func NewKeeper(
 		Escrows:       collections.NewMap(sb, types.EscrowsKey, "escrows", collections.Uint64Key, codec.CollValue[types.Escrow](cdc)),
 		Stats:         collections.NewItem(sb, types.StatsKey, "stats", codec.CollValue[types.Stats](cdc)),
 		DenomStats:    collections.NewMap(sb, types.DenomStatsKey, "denom_stats", collections.StringKey, codec.CollValue[types.DenomStats](cdc)),
+		BuilderStats:  collections.NewMap(sb, types.BuilderStatsKey, "builder_stats", collections.PairKeyCodec(collections.StringKey, collections.StringKey), codec.CollValue[types.BuilderStats](cdc)),
 	}
 	schema, err := sb.Build()
 	if err != nil {
@@ -112,6 +114,17 @@ func (k Keeper) GetDenomStats(ctx context.Context, denom string) (types.DenomSta
 		return types.DenomStats{}, err
 	}
 	return ds, nil
+}
+
+func (k Keeper) GetBuilderStats(ctx context.Context, builderID, denom string) (types.BuilderStats, error) {
+	bs, err := k.BuilderStats.Get(ctx, collections.Join(builderID, denom))
+	if err != nil {
+		if errors.Is(err, collections.ErrNotFound) {
+			return types.DefaultBuilderStats(builderID, denom), nil
+		}
+		return types.BuilderStats{}, err
+	}
+	return bs, nil
 }
 
 // routeFeeSplit distributes the settlement fee:
@@ -171,6 +184,7 @@ func (k Keeper) recordReceipt(
 	receiptHash string,
 	disclosureID uint64,
 	agentBacked bool,
+	builderID string,
 ) (types.Receipt, error) {
 	seq, err := k.NextReceiptID.Next(ctx)
 	if err != nil {
@@ -191,6 +205,7 @@ func (k Keeper) recordReceipt(
 		SettledAtHeight:    sdkCtx.BlockHeight(),
 		Denom:              denom,
 		BuybackRouted:      buyback,
+		BuilderId:          builderID,
 	}
 	if err := k.Receipts.Set(ctx, receiptID, rec); err != nil {
 		return types.Receipt{}, err
@@ -226,6 +241,18 @@ func (k Keeper) recordReceipt(
 	ds.TotalReceipts++
 	if err := k.DenomStats.Set(ctx, denom, ds); err != nil {
 		return types.Receipt{}, err
+	}
+	if builderID != "" {
+		bs, err := k.GetBuilderStats(ctx, builderID, denom)
+		if err != nil {
+			return types.Receipt{}, err
+		}
+		bs.TotalVolume = bs.TotalVolume.Add(amount)
+		bs.TotalFees = bs.TotalFees.Add(fee)
+		bs.TotalReceipts++
+		if err := k.BuilderStats.Set(ctx, collections.Join(builderID, denom), bs); err != nil {
+			return types.Receipt{}, err
+		}
 	}
 	return rec, nil
 }

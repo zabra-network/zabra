@@ -49,6 +49,7 @@ func cmdSettle() *cobra.Command {
 			}
 			receiptHash, _ := cmd.Flags().GetString("receipt-hash")
 			denom, _ := cmd.Flags().GetString("denom")
+			builderID, _ := cmd.Flags().GetString("builder-id")
 			discStr, _ := cmd.Flags().GetString("disclosure-record-id")
 			var discID uint64
 			if discStr != "" {
@@ -64,6 +65,7 @@ func cmdSettle() *cobra.Command {
 				ReceiptHash:        receiptHash,
 				DisclosureRecordId: discID,
 				Denom:              denom,
+				BuilderId:          builderID,
 			}
 			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
 		},
@@ -71,6 +73,7 @@ func cmdSettle() *cobra.Command {
 	cmd.Flags().String("denom", types.DefaultFeeDenom, "Whitelisted settlement denom (e.g. uzbr, uusdc)")
 	cmd.Flags().String("receipt-hash", "", "SHA-256 commitment hash of the off-chain encrypted receipt")
 	cmd.Flags().String("disclosure-record-id", "0", "Optional x/disclosure record ID")
+	cmd.Flags().String("builder-id", "", "Optional lowercase builder attribution ID ([a-z0-9._-]{1,64})")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }
@@ -91,6 +94,7 @@ func cmdCreateEscrow() *cobra.Command {
 			}
 			receiptHash, _ := cmd.Flags().GetString("receipt-hash")
 			denom, _ := cmd.Flags().GetString("denom")
+			builderID, _ := cmd.Flags().GetString("builder-id")
 			discStr, _ := cmd.Flags().GetString("disclosure-record-id")
 			var discID uint64
 			if discStr != "" {
@@ -107,6 +111,7 @@ func cmdCreateEscrow() *cobra.Command {
 				ReceiptHash:        receiptHash,
 				DisclosureRecordId: discID,
 				Denom:              denom,
+				BuilderId:          builderID,
 			}
 			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
 		},
@@ -114,6 +119,7 @@ func cmdCreateEscrow() *cobra.Command {
 	cmd.Flags().String("denom", types.DefaultFeeDenom, "Whitelisted escrow denom (e.g. uzbr, uusdc)")
 	cmd.Flags().String("receipt-hash", "", "SHA-256 commitment hash of the SLA envelope")
 	cmd.Flags().String("disclosure-record-id", "0", "Optional x/disclosure record ID")
+	cmd.Flags().String("builder-id", "", "Optional lowercase builder attribution ID ([a-z0-9._-]{1,64})")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

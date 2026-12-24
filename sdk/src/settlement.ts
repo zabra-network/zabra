@@ -92,6 +92,7 @@ export function msgSettle(input: {
   receiptHash?: string;
   disclosureRecordId?: string | number;
   denom?: string;
+  builderId?: string;
 }): ProtoMessage {
   return {
     typeUrl: "/zabra.settlement.v1.MsgSettle",
@@ -102,6 +103,7 @@ export function msgSettle(input: {
       receipt_hash: input.receiptHash ?? "",
       disclosure_record_id: String(input.disclosureRecordId ?? 0),
       denom: input.denom ?? "uzbr",
+      builder_id: input.builderId ?? "",
     },
   };
 }
@@ -114,6 +116,7 @@ export function msgCreateEscrow(input: {
   receiptHash?: string;
   disclosureRecordId?: string | number;
   denom?: string;
+  builderId?: string;
 }): ProtoMessage {
   return {
     typeUrl: "/zabra.settlement.v1.MsgCreateEscrow",
@@ -125,6 +128,7 @@ export function msgCreateEscrow(input: {
       receipt_hash: input.receiptHash ?? "",
       disclosure_record_id: String(input.disclosureRecordId ?? 0),
       denom: input.denom ?? "uzbr",
+      builder_id: input.builderId ?? "",
     },
   };
 }

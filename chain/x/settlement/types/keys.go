@@ -16,6 +16,7 @@ const (
 	DefaultBaseFeeBurnBps   uint32 = 5000 // 50% of base tx gas fees burned (EIP-1559 style)
 	MaxBaseFeeBurnBps       uint32 = 8000 // 80% hard cap so validators keep >= 20% of gas fees
 	DefaultFeeDenom                = "uzbr"
+	MaxBuilderIDLen                = 64
 )
 
 var (
@@ -26,4 +27,5 @@ var (
 	EscrowsKey       = collections.NewPrefix(4)
 	StatsKey         = collections.NewPrefix(5)
 	DenomStatsKey    = collections.NewPrefix(6)
+	BuilderStatsKey  = collections.NewPrefix(7)
 )

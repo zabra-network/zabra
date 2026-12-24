@@ -50,6 +50,7 @@ message Receipt {
     (gogoproto.customtype) = "cosmossdk.io/math.Int",
     (gogoproto.nullable) = false
   ];
+  string builder_id = 13;
 }
 
 // EscrowStatus describes the lifecycle of a conditional SLA escrow.
@@ -76,6 +77,7 @@ message Escrow {
   EscrowStatus status = 8;
   int64 created_at_height = 9;
   string denom = 10;
+  string builder_id = 11;
 }
 
 // Stats tracks cumulative protocol settlement volume and burn metrics.
@@ -135,6 +137,24 @@ message DenomStats {
   uint64 total_receipts = 8;
 }
 
+// BuilderStats tracks cumulative fee-bearing settlement volume attributed to a
+// builder_id per denomination for off-chain provisional scoring and review.
+message BuilderStats {
+  string builder_id = 1;
+  string denom = 2;
+  string total_volume = 3 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  string total_fees = 4 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
+  uint64 total_receipts = 5;
+}
+
 // GenesisState defines the x/settlement module's genesis state.
 message GenesisState {
   Params params = 1 [(gogoproto.nullable) = false];
@@ -144,6 +164,7 @@ message GenesisState {
   repeated Escrow escrows = 5 [(gogoproto.nullable) = false];
   Stats stats = 6 [(gogoproto.nullable) = false];
   repeated DenomStats denom_stats = 7 [(gogoproto.nullable) = false];
+  repeated BuilderStats builder_stats = 8 [(gogoproto.nullable) = false];
 }
 
 // Msg defines the x/settlement Msg service.
@@ -169,6 +190,7 @@ message MsgSettle {
   string receipt_hash = 4;
   uint64 disclosure_record_id = 5;
   string denom = 6;
+  string builder_id = 7;
 }
 
 message MsgSettleResponse {
@@ -189,6 +211,7 @@ message MsgCreateEscrow {
   string receipt_hash = 5;
   uint64 disclosure_record_id = 6;
   string denom = 7;
+  string builder_id = 8;
 }
 
 message MsgCreateEscrowResponse {
@@ -245,6 +268,12 @@ service Query {
   rpc AllDenomStats(QueryAllDenomStatsRequest) returns (QueryAllDenomStatsResponse) {
     option (google.api.http).get = "/zabra/settlement/v1/denom-stats";
   }
+  rpc BuilderStats(QueryBuilderStatsRequest) returns (QueryBuilderStatsResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/builder-stats/{builder_id}";
+  }
+  rpc AllBuilderStats(QueryAllBuilderStatsRequest) returns (QueryAllBuilderStatsResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/builder-stats";
+  }
 }
 
 message QueryParamsRequest {}
@@ -281,4 +310,16 @@ message QueryDenomStatsResponse {
 message QueryAllDenomStatsRequest {}
 message QueryAllDenomStatsResponse {
   repeated DenomStats stats = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryBuilderStatsRequest {
+  string builder_id = 1;
+}
+message QueryBuilderStatsResponse {
+  repeated BuilderStats stats = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAllBuilderStatsRequest {}
+message QueryAllBuilderStatsResponse {
+  repeated BuilderStats stats = 1 [(gogoproto.nullable) = false];
 }

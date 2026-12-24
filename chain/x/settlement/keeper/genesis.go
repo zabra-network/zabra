@@ -3,6 +3,8 @@ package keeper
 import (
 	"context"
 
+	"cosmossdk.io/collections"
+
 	"github.com/zabra-network/zabra/chain/x/settlement/types"
 )
 
@@ -38,6 +40,14 @@ func InitGenesis(ctx context.Context, k Keeper, gs types.GenesisState) error {
 			continue
 		}
 		if err := k.DenomStats.Set(ctx, ds.Denom, ds); err != nil {
+			return err
+		}
+	}
+	for _, bs := range gs.BuilderStats {
+		if bs.BuilderId == "" || bs.Denom == "" {
+			continue
+		}
+		if err := k.BuilderStats.Set(ctx, collections.Join(bs.BuilderId, bs.Denom), bs); err != nil {
 			return err
 		}
 	}
@@ -82,6 +92,13 @@ func ExportGenesis(ctx context.Context, k Keeper) (*types.GenesisState, error) {
 	}); err != nil {
 		return nil, err
 	}
+	var builderStats []types.BuilderStats
+	if err := k.BuilderStats.Walk(ctx, nil, func(_ collections.Pair[string, string], bs types.BuilderStats) (bool, error) {
+		builderStats = append(builderStats, bs)
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
 	return &types.GenesisState{
 		Params:        params,
 		NextReceiptId: rSeq + 1,
@@ -90,5 +107,6 @@ func ExportGenesis(ctx context.Context, k Keeper) (*types.GenesisState, error) {
 		Escrows:       escrows,
 		Stats:         stats,
 		DenomStats:    denomStats,
+		BuilderStats:  builderStats,
 	}, nil
 }
