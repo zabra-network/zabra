@@ -1,16 +1,17 @@
 .PHONY: build build-stark build-stark-wasm test program-test build-programs verify-programs sdk-check interop-test watchtower devnet-init faucet playground rpc-gateway bench localnet-start localnet-stop localnet-test docker-build proto-gen
 
 BINARY := build/zabrad
+CARGO_FLAGS ?=
 
 build-stark:
 	@mkdir -p build
-	cd crypto/zabra-stark && RUSTC="$(shell rustup which rustc)" RUSTDOC="$(shell rustup which rustdoc)" cargo build --release --offline
+	cd crypto/zabra-stark && RUSTC="$(shell rustup which rustc)" RUSTDOC="$(shell rustup which rustdoc)" cargo build --release $(CARGO_FLAGS)
 	cp crypto/zabra-stark/target/release/zabra-stark-cli build/zabra-stark-cli
 	@echo "Built libzabra_stark.a and build/zabra-stark-cli"
 
 build-stark-wasm:
 	@mkdir -p sdk/wasm
-	cd crypto/zabra-stark-wasm && RUSTC="$(shell rustup which rustc)" RUSTDOC="$(shell rustup which rustdoc)" cargo build --release --target wasm32-unknown-unknown --offline
+	cd crypto/zabra-stark-wasm && RUSTC="$(shell rustup which rustc)" RUSTDOC="$(shell rustup which rustdoc)" cargo build --release --target wasm32-unknown-unknown $(CARGO_FLAGS)
 	wasm-opt -Os --strip-debug crypto/zabra-stark-wasm/target/wasm32-unknown-unknown/release/zabra_stark_wasm.wasm -o sdk/wasm/zabra_stark_wasm.wasm
 	@echo "Built sdk/wasm/zabra_stark_wasm.wasm"
 
@@ -49,7 +50,7 @@ program-test:
 
 build-programs:
 	for p in zabra-escrow zabra-vault zabra-token zabra-nft zabra-amm; do \
-		(cd programs/$$p/contract && RUSTC="$(shell rustup which rustc)" RUSTDOC="$(shell rustup which rustdoc)" cargo build --release --target wasm32-unknown-unknown --offline); \
+		(cd programs/$$p/contract && RUSTC="$(shell rustup which rustc)" RUSTDOC="$(shell rustup which rustdoc)" cargo build --release --target wasm32-unknown-unknown $(CARGO_FLAGS)); \
 		crate=$$(echo $$p | tr '-' '_')_contract.wasm; \
 		wasm-opt -Os --strip-debug --enable-bulk-memory --enable-sign-ext --llvm-memory-copy-fill-lowering --signext-lowering \
 			programs/$$p/contract/target/wasm32-unknown-unknown/release/$$crate \
