@@ -108,3 +108,31 @@ func (qs queryServer) AllBuilderStats(ctx context.Context, _ *types.QueryAllBuil
 	}
 	return &types.QueryAllBuilderStatsResponse{Stats: all}, nil
 }
+
+func (qs queryServer) Builder(ctx context.Context, req *types.QueryBuilderRequest) (*types.QueryBuilderResponse, error) {
+	if req.BuilderId == "" {
+		return nil, types.ErrInvalidBuilderID.Wrap("builder_id cannot be empty")
+	}
+	if err := types.ValidateBuilderID(req.BuilderId); err != nil {
+		return nil, err
+	}
+	b, err := qs.k.Builders.Get(ctx, req.BuilderId)
+	if err != nil {
+		if errors.Is(err, collections.ErrNotFound) {
+			return nil, types.ErrBuilderNotFound.Wrapf("builder_id %q not found", req.BuilderId)
+		}
+		return nil, err
+	}
+	return &types.QueryBuilderResponse{Builder: b}, nil
+}
+
+func (qs queryServer) AllBuilders(ctx context.Context, _ *types.QueryAllBuildersRequest) (*types.QueryAllBuildersResponse, error) {
+	var all []types.Builder
+	if err := qs.k.Builders.Walk(ctx, nil, func(_ string, b types.Builder) (bool, error) {
+		all = append(all, b)
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
+	return &types.QueryAllBuildersResponse{Builders: all}, nil
+}

@@ -48,6 +48,7 @@ type Keeper struct {
 	Stats         collections.Item[types.Stats]
 	DenomStats    collections.Map[string, types.DenomStats]
 	BuilderStats  collections.Map[collections.Pair[string, string], types.BuilderStats]
+	Builders      collections.Map[string, types.Builder]
 }
 
 func NewKeeper(
@@ -74,6 +75,7 @@ func NewKeeper(
 		Stats:         collections.NewItem(sb, types.StatsKey, "stats", codec.CollValue[types.Stats](cdc)),
 		DenomStats:    collections.NewMap(sb, types.DenomStatsKey, "denom_stats", collections.StringKey, codec.CollValue[types.DenomStats](cdc)),
 		BuilderStats:  collections.NewMap(sb, types.BuilderStatsKey, "builder_stats", collections.PairKeyCodec(collections.StringKey, collections.StringKey), codec.CollValue[types.BuilderStats](cdc)),
+		Builders:      collections.NewMap(sb, types.BuildersKey, "builders", collections.StringKey, codec.CollValue[types.Builder](cdc)),
 	}
 	schema, err := sb.Build()
 	if err != nil {
@@ -127,15 +129,45 @@ func (k Keeper) GetBuilderStats(ctx context.Context, builderID, denom string) (t
 	return bs, nil
 }
 
+// resolveBuilderPayout looks up an active registered builder_id and returns its
+// payout address. Unregistered or inactive builder_ids return (nil, false, nil)
+// so fees route cleanly via the standard staker/treasury/burn split.
+func (k Keeper) resolveBuilderPayout(ctx context.Context, builderID string) (sdk.AccAddress, bool, error) {
+	if builderID == "" {
+		return nil, false, nil
+	}
+	b, err := k.Builders.Get(ctx, builderID)
+	if err != nil {
+		if errors.Is(err, collections.ErrNotFound) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	if !b.Active || b.PayoutAddress == "" {
+		return nil, false, nil
+	}
+	addr, err := sdk.AccAddressFromBech32(b.PayoutAddress)
+	if err != nil {
+		return nil, false, err
+	}
+	return addr, true, nil
+}
+
 // routeFeeSplit distributes the settlement fee:
+//   - builder slice -> registered active builder payout_address (perpetual payment residual)
 //   - staker slice  -> FeeCollector (multi-denom real yield to ZBR stakers)
 //   - treasury slice -> protocol_treasury (multi-denom real runway)
 //   - burn slice:
 //       * native uzbr (`nativeBurnDenom`): permanently burned via BurnCoins
 //       * non-uzbr stablecoins: routed to zbr_buyback_pool (NEVER burned!)
-func (k Keeper) routeFeeSplit(ctx context.Context, denom, nativeBurnDenom string, staker, treasury, burnSlice math.Int) (burned, buyback math.Int, err error) {
+func (k Keeper) routeFeeSplit(ctx context.Context, denom, nativeBurnDenom string, builderPayout sdk.AccAddress, builderFee, staker, treasury, burnSlice math.Int) (burned, buyback math.Int, err error) {
 	burned = math.ZeroInt()
 	buyback = math.ZeroInt()
+	if builderFee.IsPositive() && len(builderPayout) > 0 {
+		if err = k.bankKeeper.SendCoinsFromModuleToAccount(ctx, types.ModuleName, builderPayout, sdk.NewCoins(sdk.NewCoin(denom, builderFee))); err != nil {
+			return burned, buyback, err
+		}
+	}
 	if staker.IsPositive() {
 		if err = k.bankKeeper.SendCoinsFromModuleToModule(ctx, types.ModuleName, authtypes.FeeCollectorName, sdk.NewCoins(sdk.NewCoin(denom, staker))); err != nil {
 			return burned, buyback, err
@@ -180,7 +212,7 @@ func (k Keeper) recordReceipt(
 	ctx context.Context,
 	denom, nativeBurnDenom string,
 	payer, recipient string,
-	amount, fee, staker, treasury, burned, buyback math.Int,
+	amount, fee, builderFee, staker, treasury, burned, buyback math.Int,
 	receiptHash string,
 	disclosureID uint64,
 	agentBacked bool,
@@ -206,6 +238,7 @@ func (k Keeper) recordReceipt(
 		Denom:              denom,
 		BuybackRouted:      buyback,
 		BuilderId:          builderID,
+		BuilderFee:         builderFee,
 	}
 	if err := k.Receipts.Set(ctx, receiptID, rec); err != nil {
 		return types.Receipt{}, err
@@ -250,6 +283,7 @@ func (k Keeper) recordReceipt(
 		bs.TotalVolume = bs.TotalVolume.Add(amount)
 		bs.TotalFees = bs.TotalFees.Add(fee)
 		bs.TotalReceipts++
+		bs.TotalBuilderFees = bs.TotalBuilderFees.Add(builderFee)
 		if err := k.BuilderStats.Set(ctx, collections.Join(builderID, denom), bs); err != nil {
 			return types.Receipt{}, err
 		}

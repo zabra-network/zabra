@@ -51,6 +51,14 @@ func InitGenesis(ctx context.Context, k Keeper, gs types.GenesisState) error {
 			return err
 		}
 	}
+	for _, b := range gs.Builders {
+		if b.BuilderId == "" {
+			continue
+		}
+		if err := k.Builders.Set(ctx, b.BuilderId, b); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -99,6 +107,13 @@ func ExportGenesis(ctx context.Context, k Keeper) (*types.GenesisState, error) {
 	}); err != nil {
 		return nil, err
 	}
+	var builders []types.Builder
+	if err := k.Builders.Walk(ctx, nil, func(_ string, b types.Builder) (bool, error) {
+		builders = append(builders, b)
+		return false, nil
+	}); err != nil {
+		return nil, err
+	}
 	return &types.GenesisState{
 		Params:        params,
 		NextReceiptId: rSeq + 1,
@@ -108,5 +123,6 @@ func ExportGenesis(ctx context.Context, k Keeper) (*types.GenesisState, error) {
 		Stats:         stats,
 		DenomStats:    denomStats,
 		BuilderStats:  builderStats,
+		Builders:      builders,
 	}, nil
 }

@@ -5,6 +5,7 @@ import {
   bytesToHex,
   computeBaseFeeBurn,
   computeFeeSplit,
+  computeFeeSplitWithBuilder,
   computeMultiDenomFeeRouting,
   createIsolatedWalletHost,
   decodeBech32,
@@ -42,6 +43,7 @@ import {
   msgRegisterAgent,
   msgRegisterAsset,
   msgRegisterAttestation,
+  msgRegisterBuilder,
   msgSetAgentDenomLimit,
   msgSettle,
   msgShield,
@@ -50,6 +52,7 @@ import {
   msgTokenFactoryBurn,
   msgTokenFactoryMint,
   msgUnshield,
+  msgUpdateBuilder,
   msgWasmExecute,
   msgWasmInstantiate,
   openEnvelope,
@@ -760,4 +763,35 @@ test("msgSweepAgent encodes optional denom cleanly", async () => {
   const text = new TextDecoder("latin1").decode(txRaw);
   assert.ok(text.includes("/zabra.kya.v1.MsgSweepAgent"));
   assert.ok(text.includes("uusdc"));
+});
+
+test("computeFeeSplitWithBuilder & builder registry messages conserve every unit", async () => {
+  const split = computeFeeSplitWithBuilder(10_000_000n, true, DEFAULT_SETTLEMENT_PARAMS);
+  assert.equal(split.feeUzbr, 50_000n);
+  assert.equal(split.builderFeeUzbr, 10_000n); // 20% of fee = 10 bps GMV
+  assert.equal(split.stakerUzbr, 20_000n);
+  assert.equal(split.treasuryUzbr, 12_000n);
+  assert.equal(split.burnUzbr, 8_000n);
+  assert.equal(
+    split.netRecipientUzbr + split.builderFeeUzbr + split.stakerUzbr + split.treasuryUzbr + split.burnUzbr,
+    10_000_000n
+  );
+
+  const routing = computeMultiDenomFeeRouting(10_000_000n, "uusdc", DEFAULT_SETTLEMENT_PARAMS, true);
+  assert.equal(routing.builderFee, 10_000n);
+  assert.equal(routing.burned, 0n);
+  assert.equal(routing.buybackRouted, 8_000n);
+
+  const wallet = await ZabraWallet.fromSeed(new Uint8Array(32).fill(15));
+  const txRaw = wallet.signDirectTx(
+    [
+      msgRegisterBuilder({ owner: wallet.address, builderId: "acme-pay", payoutAddress: wallet.address, metadataUri: "https://acme.example" }),
+      msgUpdateBuilder({ owner: wallet.address, builderId: "acme-pay", active: false }),
+    ],
+    { chainId: "zabra-local-1", accountNumber: 1, sequence: 0, gasLimit: 400_000 }
+  );
+  const text = new TextDecoder("latin1").decode(txRaw);
+  assert.ok(text.includes("/zabra.settlement.v1.MsgRegisterBuilder"));
+  assert.ok(text.includes("/zabra.settlement.v1.MsgUpdateBuilder"));
+  assert.ok(text.includes("acme-pay"));
 });

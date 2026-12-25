@@ -20,6 +20,7 @@ func DefaultParams() Params {
 		FeeDenom:         DefaultFeeDenom,
 		BaseFeeBurnBps:   DefaultBaseFeeBurnBps,
 		AllowedDenoms:    DefaultAllowedDenoms(),
+		BuilderShareBps:  DefaultBuilderShareBps,
 	}
 }
 
@@ -50,6 +51,9 @@ func (p Params) Validate() error {
 	}
 	if p.BaseFeeBurnBps > MaxBaseFeeBurnBps {
 		return ErrInvalidParams.Wrapf("base_fee_burn_bps %d exceeds hard cap %d", p.BaseFeeBurnBps, MaxBaseFeeBurnBps)
+	}
+	if p.BuilderShareBps > MaxBuilderShareBps {
+		return ErrInvalidParams.Wrapf("builder_share_bps %d exceeds hard cap %d", p.BuilderShareBps, MaxBuilderShareBps)
 	}
 	if len(p.AllowedDenoms) > 0 {
 		seen := make(map[string]bool, len(p.AllowedDenoms))
@@ -83,6 +87,25 @@ func (p Params) ComputeFeeSplit(amount math.Int) (netRecipient, fee, staker, tre
 	treasury = fee.Mul(math.NewInt(int64(p.TreasuryShareBps))).Quo(bpsBase)
 	burn = fee.Sub(staker).Sub(treasury)
 	return netRecipient, fee, staker, treasury, burn
+}
+
+// ComputeFeeSplitWithBuilder carves out the perpetual payment residual share for
+// an active registered builder_id first, then splits the remaining fee among
+// stakers, treasury, and burn/buyback. Strictly conserves every base unit:
+// netRecipient + builderFee + staker + treasury + burn == amount.
+func (p Params) ComputeFeeSplitWithBuilder(amount math.Int, hasRegisteredBuilder bool) (netRecipient, fee, builderFee, staker, treasury, burn math.Int) {
+	bpsBase := math.NewInt(10000)
+	fee = amount.Mul(math.NewInt(int64(p.SettlementFeeBps))).Quo(bpsBase)
+	netRecipient = amount.Sub(fee)
+	builderFee = math.ZeroInt()
+	if hasRegisteredBuilder && p.BuilderShareBps > 0 {
+		builderFee = fee.Mul(math.NewInt(int64(p.BuilderShareBps))).Quo(bpsBase)
+	}
+	remaining := fee.Sub(builderFee)
+	staker = remaining.Mul(math.NewInt(int64(p.StakerShareBps))).Quo(bpsBase)
+	treasury = remaining.Mul(math.NewInt(int64(p.TreasuryShareBps))).Quo(bpsBase)
+	burn = remaining.Sub(staker).Sub(treasury)
+	return netRecipient, fee, builderFee, staker, treasury, burn
 }
 
 func DefaultStats() Stats {
@@ -128,11 +151,12 @@ func ValidateBuilderID(id string) error {
 
 func DefaultBuilderStats(builderID, denom string) BuilderStats {
 	return BuilderStats{
-		BuilderId:     builderID,
-		Denom:         denom,
-		TotalVolume:   math.ZeroInt(),
-		TotalFees:     math.ZeroInt(),
-		TotalReceipts: 0,
+		BuilderId:        builderID,
+		Denom:            denom,
+		TotalVolume:      math.ZeroInt(),
+		TotalFees:        math.ZeroInt(),
+		TotalReceipts:    0,
+		TotalBuilderFees: math.ZeroInt(),
 	}
 }
 
@@ -146,6 +170,7 @@ func DefaultGenesis() *GenesisState {
 		Stats:         DefaultStats(),
 		DenomStats:    []DenomStats{},
 		BuilderStats:  []BuilderStats{},
+		Builders:      []Builder{},
 	}
 }
 

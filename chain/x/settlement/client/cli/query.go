@@ -28,6 +28,7 @@ func GetQueryCmd() *cobra.Command {
 		cmdQueryStats(),
 		cmdQueryDenomStats(),
 		cmdQueryBuilderStats(),
+		cmdQueryBuilder(),
 	)
 	return cmd
 }
@@ -176,6 +177,35 @@ func cmdQueryBuilderStats() *cobra.Command {
 				return clientCtx.PrintProto(res)
 			}
 			res, err := qc.BuilderStats(cmd.Context(), &types.QueryBuilderStatsRequest{BuilderId: args[0]})
+			if err != nil {
+				return err
+			}
+			return clientCtx.PrintProto(res)
+		},
+	}
+	flags.AddQueryFlagsToCmd(cmd)
+	return cmd
+}
+
+func cmdQueryBuilder() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "builder [builder-id]",
+		Short: "Query registered payment-residual builder(s)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientQueryContext(cmd)
+			if err != nil {
+				return err
+			}
+			qc := types.NewQueryClient(clientCtx)
+			if len(args) == 0 {
+				res, err := qc.AllBuilders(cmd.Context(), &types.QueryAllBuildersRequest{})
+				if err != nil {
+					return err
+				}
+				return clientCtx.PrintProto(res)
+			}
+			res, err := qc.Builder(cmd.Context(), &types.QueryBuilderRequest{BuilderId: args[0]})
 			if err != nil {
 				return err
 			}

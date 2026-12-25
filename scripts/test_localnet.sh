@@ -616,6 +616,24 @@ assert s["total_staker_fees"] == "100000", s
 print("PASS [15h/15 Settlement DenomStats]: uusdc volume=40M, stakers=100k, buyback=40k, burned=0")
 PY
 
+# 15h2: Register builder acme-pay -> settle $10 uusdc -> verify automatic 20% payment residual ($0.01 = 10k uusdc)
+assert_tx_ok "15h2a/15 Register builder acme-pay" "$(tx_broadcast settlement register-builder acme-pay --payout-address "${BOB}" --from alice)"
+BOB_USDC_PRE="$("${BINARY}" query bank balance "${BOB}" uusdc --node "${RPC0}" -o json | python3 -c "import sys,json; print(int(json.load(sys.stdin)['balance']['amount']))")"
+assert_tx_ok "15h2b/15 Settle \$10 uusdc with builder_id acme-pay" "$(tx_broadcast settlement settle "${MERCHANT}" 10000000 --denom uusdc --builder-id acme-pay --from usdagent)"
+BOB_USDC_POST="$("${BINARY}" query bank balance "${BOB}" uusdc --node "${RPC0}" -o json | python3 -c "import sys,json; print(int(json.load(sys.stdin)['balance']['amount']))")"
+test "$((BOB_USDC_POST - BOB_USDC_PRE))" -eq 10000
+BUILDER_JSON="$("${BINARY}" query settlement builder acme-pay --node "${RPC0}" -o json)"
+BSTATS_JSON="$("${BINARY}" query settlement builder-stats acme-pay --node "${RPC0}" -o json)"
+python3 - "${BUILDER_JSON}" "${BSTATS_JSON}" <<'PY'
+import json, sys
+b = json.loads(sys.argv[1])["builder"]
+assert b["builder_id"] == "acme-pay" and b["active"] is True, b
+stats = json.loads(sys.argv[2])["stats"]
+usdc = [s for s in stats if s["denom"] == "uusdc"][0]
+assert usdc["total_builder_fees"] == "10000", usdc
+print("PASS [15h2c/15 Payment Residuals]: builder acme-pay earned +10,000 uusdc (10 bps GMV)")
+PY
+
 # 15i: Private shielded USD (x/confidential --denom uusdc) + cross-asset replay rejection
 USD_AUDIT_PRE="$("${BINARY}" query confidential audit --denom uusdc --node "${RPC0}" -o json)"
 USD_LEAF="$(echo "${USD_AUDIT_PRE}" | python3 -c "import sys,json; print(json.load(sys.stdin)['pool_state']['next_leaf_index'])")"

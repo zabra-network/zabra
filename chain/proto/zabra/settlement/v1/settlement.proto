@@ -18,6 +18,18 @@ message Params {
   string fee_denom = 5;
   uint32 base_fee_burn_bps = 6;
   repeated string allowed_denoms = 7;
+  uint32 builder_share_bps = 8;
+}
+
+// Builder registers ownership and a payout address for a builder_id so
+// attributed settlements route perpetual payment residuals automatically.
+message Builder {
+  string builder_id = 1;
+  string owner = 2 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payout_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string metadata_uri = 4;
+  int64 registered_at_height = 5;
+  bool active = 6;
 }
 
 // Receipt records an immutable confidential-receipt settlement.
@@ -51,6 +63,11 @@ message Receipt {
     (gogoproto.nullable) = false
   ];
   string builder_id = 13;
+  string builder_fee = 14 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
 }
 
 // EscrowStatus describes the lifecycle of a conditional SLA escrow.
@@ -153,6 +170,11 @@ message BuilderStats {
     (gogoproto.nullable) = false
   ];
   uint64 total_receipts = 5;
+  string total_builder_fees = 6 [
+    (cosmos_proto.scalar) = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false
+  ];
 }
 
 // GenesisState defines the x/settlement module's genesis state.
@@ -165,6 +187,7 @@ message GenesisState {
   Stats stats = 6 [(gogoproto.nullable) = false];
   repeated DenomStats denom_stats = 7 [(gogoproto.nullable) = false];
   repeated BuilderStats builder_stats = 8 [(gogoproto.nullable) = false];
+  repeated Builder builders = 9 [(gogoproto.nullable) = false];
 }
 
 // Msg defines the x/settlement Msg service.
@@ -176,6 +199,8 @@ service Msg {
   rpc ReleaseEscrow(MsgReleaseEscrow) returns (MsgReleaseEscrowResponse);
   rpc RefundEscrow(MsgRefundEscrow) returns (MsgRefundEscrowResponse);
   rpc UpdateParams(MsgUpdateParams) returns (MsgUpdateParamsResponse);
+  rpc RegisterBuilder(MsgRegisterBuilder) returns (MsgRegisterBuilderResponse);
+  rpc UpdateBuilder(MsgUpdateBuilder) returns (MsgUpdateBuilderResponse);
 }
 
 message MsgSettle {
@@ -248,6 +273,32 @@ message MsgUpdateParams {
 
 message MsgUpdateParamsResponse {}
 
+message MsgRegisterBuilder {
+  option (cosmos.msg.v1.signer) = "owner";
+  string owner = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string builder_id = 2;
+  string payout_address = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string metadata_uri = 4;
+}
+
+message MsgRegisterBuilderResponse {
+  Builder builder = 1 [(gogoproto.nullable) = false];
+}
+
+message MsgUpdateBuilder {
+  option (cosmos.msg.v1.signer) = "owner";
+  string owner = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string builder_id = 2;
+  string new_owner = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string payout_address = 4 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string metadata_uri = 5;
+  bool active = 6;
+}
+
+message MsgUpdateBuilderResponse {
+  Builder builder = 1 [(gogoproto.nullable) = false];
+}
+
 // Query defines the x/settlement gRPC querier service.
 service Query {
   rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
@@ -273,6 +324,12 @@ service Query {
   }
   rpc AllBuilderStats(QueryAllBuilderStatsRequest) returns (QueryAllBuilderStatsResponse) {
     option (google.api.http).get = "/zabra/settlement/v1/builder-stats";
+  }
+  rpc Builder(QueryBuilderRequest) returns (QueryBuilderResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/builders/{builder_id}";
+  }
+  rpc AllBuilders(QueryAllBuildersRequest) returns (QueryAllBuildersResponse) {
+    option (google.api.http).get = "/zabra/settlement/v1/builders";
   }
 }
 
@@ -322,4 +379,16 @@ message QueryBuilderStatsResponse {
 message QueryAllBuilderStatsRequest {}
 message QueryAllBuilderStatsResponse {
   repeated BuilderStats stats = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryBuilderRequest {
+  string builder_id = 1;
+}
+message QueryBuilderResponse {
+  Builder builder = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAllBuildersRequest {}
+message QueryAllBuildersResponse {
+  repeated Builder builders = 1 [(gogoproto.nullable) = false];
 }

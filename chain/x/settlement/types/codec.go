@@ -16,6 +16,8 @@ func RegisterInterfaces(registry cdctypes.InterfaceRegistry) {
 		&MsgReleaseEscrow{},
 		&MsgRefundEscrow{},
 		&MsgUpdateParams{},
+		&MsgRegisterBuilder{},
+		&MsgUpdateBuilder{},
 	)
 	msgservice.RegisterMsgServiceDesc(registry, &_Msg_serviceDesc)
 }

@@ -29,6 +29,8 @@ func GetTxCmd() *cobra.Command {
 		cmdCreateEscrow(),
 		cmdReleaseEscrow(),
 		cmdRefundEscrow(),
+		cmdRegisterBuilder(),
+		cmdUpdateBuilder(),
 	)
 	return cmd
 }
@@ -170,6 +172,66 @@ func cmdRefundEscrow() *cobra.Command {
 			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
 		},
 	}
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func cmdRegisterBuilder() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "register-builder [builder-id]",
+		Short: "Register a builder_id and payout address for perpetual payment residuals",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			payout, _ := cmd.Flags().GetString("payout-address")
+			meta, _ := cmd.Flags().GetString("metadata-uri")
+			msg := &types.MsgRegisterBuilder{
+				Owner:         clientCtx.GetFromAddress().String(),
+				BuilderId:     args[0],
+				PayoutAddress: payout,
+				MetadataUri:   meta,
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	cmd.Flags().String("payout-address", "", "Payout address for payment residuals (defaults to signer)")
+	cmd.Flags().String("metadata-uri", "", "Optional URI describing the builder app")
+	flags.AddTxFlagsToCmd(cmd)
+	return cmd
+}
+
+func cmdUpdateBuilder() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "update-builder [builder-id]",
+		Short: "Update payout address, owner, metadata, or active flag for a registered builder_id",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			clientCtx, err := client.GetClientTxContext(cmd)
+			if err != nil {
+				return err
+			}
+			newOwner, _ := cmd.Flags().GetString("new-owner")
+			payout, _ := cmd.Flags().GetString("payout-address")
+			meta, _ := cmd.Flags().GetString("metadata-uri")
+			active, _ := cmd.Flags().GetBool("active")
+			msg := &types.MsgUpdateBuilder{
+				Owner:         clientCtx.GetFromAddress().String(),
+				BuilderId:     args[0],
+				NewOwner:      newOwner,
+				PayoutAddress: payout,
+				MetadataUri:   meta,
+				Active:        active,
+			}
+			return tx.GenerateOrBroadcastTxCLI(clientCtx, cmd.Flags(), msg)
+		},
+	}
+	cmd.Flags().String("new-owner", "", "Optional new owner address")
+	cmd.Flags().String("payout-address", "", "Optional new payout address")
+	cmd.Flags().String("metadata-uri", "", "Optional new metadata URI")
+	cmd.Flags().Bool("active", true, "Whether payment residuals are active for this builder_id")
 	flags.AddTxFlagsToCmd(cmd)
 	return cmd
 }

@@ -274,6 +274,24 @@ export function encodeProtoMessage(msg: ProtoMessage): Uint8Array {
         encodeFieldString(8, v.builder_id ?? "")
       );
       break;
+    case "/zabra.settlement.v1.MsgRegisterBuilder":
+      body = concatBytes(
+        encodeFieldString(1, v.owner),
+        encodeFieldString(2, v.builder_id),
+        encodeFieldString(3, v.payout_address ?? ""),
+        encodeFieldString(4, v.metadata_uri ?? "")
+      );
+      break;
+    case "/zabra.settlement.v1.MsgUpdateBuilder":
+      body = concatBytes(
+        encodeFieldString(1, v.owner),
+        encodeFieldString(2, v.builder_id),
+        encodeFieldString(3, v.new_owner ?? ""),
+        encodeFieldString(4, v.payout_address ?? ""),
+        encodeFieldString(5, v.metadata_uri ?? ""),
+        encodeFieldBool(6, Boolean(v.active))
+      );
+      break;
     case "/zabra.confidential.v1.MsgShield":
       body = concatBytes(
         encodeFieldString(1, v.sender),
