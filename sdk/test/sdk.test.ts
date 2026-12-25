@@ -46,6 +46,7 @@ import {
   msgSettle,
   msgShield,
   msgSponsorGas,
+  msgSweepAgent,
   msgTokenFactoryBurn,
   msgTokenFactoryMint,
   msgUnshield,
@@ -739,4 +740,24 @@ test("msgSettle and msgCreateEscrow encode optional builderId cleanly", async ()
   const text = new TextDecoder("latin1").decode(txRaw);
   assert.ok(text.includes("acme-pay"), "MsgSettle builder_id must be encoded in tx bytes");
   assert.ok(text.includes("acme-escrow"), "MsgCreateEscrow builder_id must be encoded in tx bytes");
+});
+
+test("msgSweepAgent encodes optional denom cleanly", async () => {
+  const wallet = await ZabraWallet.fromSeed(new Uint8Array(32).fill(13));
+  const agent = await ZabraWallet.fromSeed(new Uint8Array(32).fill(14));
+  const mAll = msgSweepAgent({ principal: wallet.address, agentAddress: agent.address });
+  assert.equal(mAll.typeUrl, "/zabra.kya.v1.MsgSweepAgent");
+  assert.equal(mAll.value.denom, "");
+  const mUsdc = msgSweepAgent({ principal: wallet.address, agentAddress: agent.address, denom: "uusdc" });
+  assert.equal(mUsdc.value.denom, "uusdc");
+
+  const txRaw = wallet.signDirectTx([mAll, mUsdc], {
+    chainId: "zabra-local-1",
+    accountNumber: 1,
+    sequence: 0,
+    gasLimit: 300_000,
+  });
+  const text = new TextDecoder("latin1").decode(txRaw);
+  assert.ok(text.includes("/zabra.kya.v1.MsgSweepAgent"));
+  assert.ok(text.includes("uusdc"));
 });

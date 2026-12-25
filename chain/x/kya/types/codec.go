@@ -15,6 +15,7 @@ func RegisterInterfaces(registry cdctypes.InterfaceRegistry) {
 		&MsgRegisterAgent{},
 		&MsgRevokeAgent{},
 		&MsgSetAgentDenomLimit{},
+		&MsgSweepAgent{},
 	)
 	msgservice.RegisterMsgServiceDesc(registry, &_Msg_serviceDesc)
 }

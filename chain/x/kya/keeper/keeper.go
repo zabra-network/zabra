@@ -15,10 +15,22 @@ import (
 	"github.com/zabra-network/zabra/chain/x/kya/types"
 )
 
+type AccountKeeper interface {
+	GetAccount(ctx context.Context, addr sdk.AccAddress) sdk.AccountI
+}
+
+type BankKeeper interface {
+	GetAllBalances(ctx context.Context, addr sdk.AccAddress) sdk.Coins
+	SpendableCoins(ctx context.Context, addr sdk.AccAddress) sdk.Coins
+	SendCoins(ctx context.Context, fromAddr, toAddr sdk.AccAddress, amt sdk.Coins) error
+}
+
 type Keeper struct {
-	cdc          codec.BinaryCodec
-	storeService store.KVStoreService
-	Schema       collections.Schema
+	cdc           codec.BinaryCodec
+	storeService  store.KVStoreService
+	accountKeeper AccountKeeper
+	bankKeeper    BankKeeper
+	Schema        collections.Schema
 
 	Params          collections.Item[types.Params]
 	Principals      collections.Map[string, types.Principal]
@@ -27,11 +39,13 @@ type Keeper struct {
 	PrincipalAgents collections.KeySet[collections.Pair[string, string]]
 }
 
-func NewKeeper(cdc codec.BinaryCodec, storeService store.KVStoreService) Keeper {
+func NewKeeper(cdc codec.BinaryCodec, storeService store.KVStoreService, accountKeeper AccountKeeper, bankKeeper BankKeeper) Keeper {
 	sb := collections.NewSchemaBuilder(storeService)
 	k := Keeper{
 		cdc:             cdc,
 		storeService:    storeService,
+		accountKeeper:   accountKeeper,
+		bankKeeper:      bankKeeper,
 		Params:          collections.NewItem(sb, types.ParamsKey, "params", codec.CollValue[types.Params](cdc)),
 		Principals:      collections.NewMap(sb, types.PrincipalsKey, "principals", collections.StringKey, codec.CollValue[types.Principal](cdc)),
 		HandleIndex:     collections.NewMap(sb, types.HandleIndexKey, "handle_index", collections.StringKey, collections.StringValue),
@@ -155,11 +169,16 @@ func (k Keeper) SendRestrictionFn(feeCollectorAddr sdk.AccAddress) banktypes.Sen
 			return toAddr, nil
 		}
 		fromStr := fromAddr.String()
-		isAgent, err := k.Agents.Has(ctx, fromStr)
+		agent, err := k.Agents.Get(ctx, fromStr)
 		if err != nil {
+			if errors.Is(err, collections.ErrNotFound) {
+				return toAddr, nil
+			}
 			return nil, err
 		}
-		if !isAgent {
+		// Always permit returning funds directly to the owning principal, even
+		// after revocation, expiry, or above spend caps / in unconfigured denoms.
+		if toAddr.String() == agent.Principal {
 			return toAddr, nil
 		}
 		for _, coin := range amt {

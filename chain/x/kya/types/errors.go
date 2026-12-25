@@ -17,4 +17,7 @@ var (
 	ErrAgentDailyCapExceeded = sdkerrors.Register(ModuleName, 12, "amount exceeds agent daily spend limit")
 	ErrInvalidLimit          = sdkerrors.Register(ModuleName, 13, "invalid spend limit")
 	ErrDenomNotAuthorized    = sdkerrors.Register(ModuleName, 14, "agent is not authorized to spend denom")
+	ErrAgentAccountInUse     = sdkerrors.Register(ModuleName, 15, "agent address must be an unused zero-balance account")
+	ErrAgentStillActive      = sdkerrors.Register(ModuleName, 16, "agent must be revoked or expired before sweeping")
+	ErrNothingToSweep        = sdkerrors.Register(ModuleName, 17, "agent account has no spendable balance to sweep")
 )

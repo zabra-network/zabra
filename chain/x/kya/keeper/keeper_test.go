@@ -1,15 +1,17 @@
 package keeper_test
 
 import (
+	"context"
 	"testing"
 
 	"cosmossdk.io/math"
-	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
-	"github.com/cosmos/cosmos-sdk/testutil"
-	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/codec"
 	cdctypes "github.com/cosmos/cosmos-sdk/codec/types"
 	"github.com/cosmos/cosmos-sdk/runtime"
+	storetypes "github.com/cosmos/cosmos-sdk/store/v2/types"
+	"github.com/cosmos/cosmos-sdk/testutil"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/stretchr/testify/require"
 
 	"github.com/zabra-network/zabra/chain/pkg/pqprivacy"
@@ -17,7 +19,49 @@ import (
 	"github.com/zabra-network/zabra/chain/x/kya/types"
 )
 
-func setupKYAKeeper(t *testing.T) (sdk.Context, keeper.Keeper) {
+type mockAccountKeeper struct {
+	accounts map[string]sdk.AccountI
+}
+
+func newMockAccountKeeper() *mockAccountKeeper {
+	return &mockAccountKeeper{accounts: map[string]sdk.AccountI{}}
+}
+
+func (m *mockAccountKeeper) GetAccount(_ context.Context, addr sdk.AccAddress) sdk.AccountI {
+	return m.accounts[addr.String()]
+}
+
+type mockBankKeeper struct {
+	balances map[string]sdk.Coins
+}
+
+func newMockBankKeeper() *mockBankKeeper {
+	return &mockBankKeeper{balances: map[string]sdk.Coins{}}
+}
+
+func (m *mockBankKeeper) setBalance(addr sdk.AccAddress, coins sdk.Coins) {
+	m.balances[addr.String()] = coins.Sort()
+}
+
+func (m *mockBankKeeper) GetAllBalances(_ context.Context, addr sdk.AccAddress) sdk.Coins {
+	return m.balances[addr.String()]
+}
+
+func (m *mockBankKeeper) SpendableCoins(_ context.Context, addr sdk.AccAddress) sdk.Coins {
+	return m.balances[addr.String()]
+}
+
+func (m *mockBankKeeper) SendCoins(_ context.Context, fromAddr, toAddr sdk.AccAddress, amt sdk.Coins) error {
+	next, neg := m.balances[fromAddr.String()].SafeSub(amt...)
+	if neg {
+		return types.ErrNothingToSweep
+	}
+	m.balances[fromAddr.String()] = next
+	m.balances[toAddr.String()] = m.balances[toAddr.String()].Add(amt...)
+	return nil
+}
+
+func setupKYAKeeperWithMocks(t *testing.T) (sdk.Context, keeper.Keeper, *mockAccountKeeper, *mockBankKeeper) {
 	t.Helper()
 	storeKey := storetypes.NewKVStoreKey(types.StoreKey)
 	ctx := testutil.DefaultContextWithDB(t, storeKey, storetypes.NewTransientStoreKey("t_kya")).Ctx
@@ -25,8 +69,15 @@ func setupKYAKeeper(t *testing.T) (sdk.Context, keeper.Keeper) {
 	reg := cdctypes.NewInterfaceRegistry()
 	types.RegisterInterfaces(reg)
 	cdc := codec.NewProtoCodec(reg)
-	k := keeper.NewKeeper(cdc, runtime.NewKVStoreService(storeKey))
+	acc := newMockAccountKeeper()
+	bank := newMockBankKeeper()
+	k := keeper.NewKeeper(cdc, runtime.NewKVStoreService(storeKey), acc, bank)
 	require.NoError(t, k.Params.Set(ctx, types.DefaultParams()))
+	return ctx, k, acc, bank
+}
+
+func setupKYAKeeper(t *testing.T) (sdk.Context, keeper.Keeper) {
+	ctx, k, _, _ := setupKYAKeeperWithMocks(t)
 	return ctx, k
 }
 
@@ -228,4 +279,115 @@ func TestKYASendRestrictionEnforcesCapsAndRevocation(t *testing.T) {
 	require.NoError(t, err)
 	_, err = restrict(ctx, agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 1)))
 	require.ErrorIs(t, err, types.ErrAgentInactive)
+}
+
+func TestKYAAgentAccountHijackBlockedAndFundRecovery(t *testing.T) {
+	ctx, k, acc, bank := setupKYAKeeperWithMocks(t)
+	ms := keeper.NewMsgServerImpl(k)
+	restrict := k.SendRestrictionFn(sdk.AccAddress([]byte("fee_collector_addr00")))
+
+	alice := sdk.AccAddress([]byte("alice_recover_000001"))
+	bob := sdk.AccAddress([]byte("bob___recover_000002"))
+	existingAcc := sdk.AccAddress([]byte("existing_acc_0000003"))
+	fundedAcc := sdk.AccAddress([]byte("funded___acc_0000004"))
+	agent := sdk.AccAddress([]byte("fresh__agent_0000005"))
+	expAgent := sdk.AccAddress([]byte("expiry_agent_0000006"))
+
+	kemPub, _, err := pqprivacy.GenerateKEMKeyPair()
+	require.NoError(t, err)
+	_, err = ms.RegisterPrincipal(ctx, &types.MsgRegisterPrincipal{
+		Creator: alice.String(), Handle: "alicerec", AttestationCommitment: "sha256:rec1", KemPubKey: kemPub,
+	})
+	require.NoError(t, err)
+	_, err = ms.RegisterPrincipal(ctx, &types.MsgRegisterPrincipal{
+		Creator: bob.String(), Handle: "bobrec", AttestationCommitment: "sha256:rec2", KemPubKey: kemPub,
+	})
+	require.NoError(t, err)
+
+	// Hijack protections: cannot register self, another principal, existing account, or funded address.
+	_, err = ms.RegisterAgent(ctx, &types.MsgRegisterAgent{
+		Principal: alice.String(), AgentAddress: alice.String(), Label: "self",
+		MaxPerTxUzbr: math.NewInt(10), DailySpendLimitUzbr: math.NewInt(20),
+	})
+	require.ErrorIs(t, err, types.ErrAgentAccountInUse)
+
+	_, err = ms.RegisterAgent(ctx, &types.MsgRegisterAgent{
+		Principal: alice.String(), AgentAddress: bob.String(), Label: "bob-principal",
+		MaxPerTxUzbr: math.NewInt(10), DailySpendLimitUzbr: math.NewInt(20),
+	})
+	require.ErrorIs(t, err, types.ErrAgentAccountInUse)
+
+	acc.accounts[existingAcc.String()] = authtypes.NewBaseAccountWithAddress(existingAcc)
+	_, err = ms.RegisterAgent(ctx, &types.MsgRegisterAgent{
+		Principal: alice.String(), AgentAddress: existingAcc.String(), Label: "existing",
+		MaxPerTxUzbr: math.NewInt(10), DailySpendLimitUzbr: math.NewInt(20),
+	})
+	require.ErrorIs(t, err, types.ErrAgentAccountInUse)
+
+	bank.setBalance(fundedAcc, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 1)))
+	_, err = ms.RegisterAgent(ctx, &types.MsgRegisterAgent{
+		Principal: alice.String(), AgentAddress: fundedAcc.String(), Label: "funded",
+		MaxPerTxUzbr: math.NewInt(10), DailySpendLimitUzbr: math.NewInt(20),
+	})
+	require.ErrorIs(t, err, types.ErrAgentAccountInUse)
+
+	// Register a fresh unused agent, then fund it with uzbr + uusdc.
+	_, err = ms.RegisterAgent(ctx, &types.MsgRegisterAgent{
+		Principal: alice.String(), AgentAddress: agent.String(), Label: "recoverable",
+		MaxPerTxUzbr: math.NewInt(5_000_000), DailySpendLimitUzbr: math.NewInt(10_000_000),
+	})
+	require.NoError(t, err)
+	bank.setBalance(agent, sdk.NewCoins(
+		sdk.NewInt64Coin("uusdc", 25_000_000),
+		sdk.NewInt64Coin("uzbr", 12_000_000),
+	))
+
+	// Active non-expired agent cannot be swept yet.
+	_, err = ms.SweepAgent(ctx, &types.MsgSweepAgent{Principal: alice.String(), AgentAddress: agent.String()})
+	require.ErrorIs(t, err, types.ErrAgentStillActive)
+
+	// Revoke agent -> sending to bob blocked, returning directly to alice (owner) allowed even over cap & unconfigured denom.
+	_, err = ms.RevokeAgent(ctx, &types.MsgRevokeAgent{Principal: alice.String(), AgentAddress: agent.String()})
+	require.NoError(t, err)
+	_, err = restrict(ctx, agent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 1)))
+	require.ErrorIs(t, err, types.ErrAgentInactive)
+	_, err = restrict(ctx, agent, alice, sdk.NewCoins(sdk.NewInt64Coin("uusdc", 25_000_000), sdk.NewInt64Coin("uzbr", 12_000_000)))
+	require.NoError(t, err)
+
+	// Non-owner cannot sweep.
+	_, err = ms.SweepAgent(ctx, &types.MsgSweepAgent{Principal: bob.String(), AgentAddress: agent.String()})
+	require.ErrorIs(t, err, types.ErrUnauthorized)
+
+	// Owner sweeps single denom (uusdc) first, then remaining balances (uzbr).
+	res1, err := ms.SweepAgent(ctx, &types.MsgSweepAgent{Principal: alice.String(), AgentAddress: agent.String(), Denom: "uusdc"})
+	require.NoError(t, err)
+	require.Equal(t, sdk.NewCoins(sdk.NewInt64Coin("uusdc", 25_000_000)), res1.Swept)
+	require.Equal(t, math.NewInt(25_000_000), bank.GetAllBalances(ctx, alice).AmountOf("uusdc"))
+
+	res2, err := ms.SweepAgent(ctx, &types.MsgSweepAgent{Principal: alice.String(), AgentAddress: agent.String()})
+	require.NoError(t, err)
+	require.Equal(t, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 12_000_000)), res2.Swept)
+	require.True(t, bank.GetAllBalances(ctx, agent).IsZero())
+
+	// Second sweep when empty fails cleanly.
+	_, err = ms.SweepAgent(ctx, &types.MsgSweepAgent{Principal: alice.String(), AgentAddress: agent.String()})
+	require.ErrorIs(t, err, types.ErrNothingToSweep)
+
+	// Expired agent (Active=true, past ExpiresAtHeight) allows both return-to-owner and owner sweep.
+	_, err = ms.RegisterAgent(ctx, &types.MsgRegisterAgent{
+		Principal: alice.String(), AgentAddress: expAgent.String(), Label: "expiring",
+		MaxPerTxUzbr: math.NewInt(5_000_000), DailySpendLimitUzbr: math.NewInt(10_000_000),
+		ExpiresAtHeight: 50,
+	})
+	require.NoError(t, err)
+	bank.setBalance(expAgent, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 7_000_000)))
+	ctx = ctx.WithBlockHeight(51)
+	_, err = restrict(ctx, expAgent, bob, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 1)))
+	require.ErrorIs(t, err, types.ErrAgentExpired)
+	_, err = restrict(ctx, expAgent, alice, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 7_000_000)))
+	require.NoError(t, err)
+	res3, err := ms.SweepAgent(ctx, &types.MsgSweepAgent{Principal: alice.String(), AgentAddress: expAgent.String()})
+	require.NoError(t, err)
+	require.Equal(t, sdk.NewCoins(sdk.NewInt64Coin("uzbr", 7_000_000)), res3.Swept)
+	require.True(t, bank.GetAllBalances(ctx, expAgent).IsZero())
 }

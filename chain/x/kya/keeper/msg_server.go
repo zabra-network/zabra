@@ -80,8 +80,12 @@ func (ms msgServer) RegisterAgent(ctx context.Context, msg *types.MsgRegisterAge
 	if _, err := sdk.AccAddressFromBech32(msg.Principal); err != nil {
 		return nil, err
 	}
-	if _, err := sdk.AccAddressFromBech32(msg.AgentAddress); err != nil {
+	agentAddr, err := sdk.AccAddressFromBech32(msg.AgentAddress)
+	if err != nil {
 		return nil, err
+	}
+	if msg.AgentAddress == msg.Principal {
+		return nil, types.ErrAgentAccountInUse.Wrap("agent_address cannot equal principal")
 	}
 	if !msg.MaxPerTxUzbr.IsPositive() || !msg.DailySpendLimitUzbr.IsPositive() {
 		return nil, types.ErrInvalidLimit.Wrap("max_per_tx_uzbr and daily_spend_limit_uzbr must be > 0")
@@ -96,6 +100,20 @@ func (ms msgServer) RegisterAgent(ctx context.Context, msg *types.MsgRegisterAge
 	}
 	if !hasPrincipal {
 		return nil, types.ErrPrincipalNotFound.Wrapf("principal %s must register before spawning agents", msg.Principal)
+	}
+
+	isPrincipal, err := ms.k.Principals.Has(ctx, msg.AgentAddress)
+	if err != nil {
+		return nil, err
+	}
+	if isPrincipal {
+		return nil, types.ErrAgentAccountInUse.Wrap("agent_address cannot be a registered principal")
+	}
+	if ms.k.accountKeeper != nil && ms.k.accountKeeper.GetAccount(ctx, agentAddr) != nil {
+		return nil, types.ErrAgentAccountInUse.Wrap("agent_address already exists on-chain; generate a fresh unused account before registering")
+	}
+	if ms.k.bankKeeper != nil && !ms.k.bankKeeper.GetAllBalances(ctx, agentAddr).IsZero() {
+		return nil, types.ErrAgentAccountInUse.Wrap("agent_address must have zero balance before registering")
 	}
 
 	exists, err := ms.k.Agents.Has(ctx, msg.AgentAddress)
@@ -257,4 +275,69 @@ func (ms msgServer) SetAgentDenomLimit(ctx context.Context, msg *types.MsgSetAge
 		),
 	)
 	return &types.MsgSetAgentDenomLimitResponse{Agent: agent}, nil
+}
+
+func (ms msgServer) SweepAgent(ctx context.Context, msg *types.MsgSweepAgent) (*types.MsgSweepAgentResponse, error) {
+	principalAddr, err := sdk.AccAddressFromBech32(msg.Principal)
+	if err != nil {
+		return nil, err
+	}
+	agentAddr, err := sdk.AccAddressFromBech32(msg.AgentAddress)
+	if err != nil {
+		return nil, err
+	}
+	if msg.Denom != "" {
+		if err := sdk.ValidateDenom(msg.Denom); err != nil {
+			return nil, types.ErrInvalidLimit.Wrapf("invalid denom %q: %v", msg.Denom, err)
+		}
+	}
+
+	agent, err := ms.k.Agents.Get(ctx, msg.AgentAddress)
+	if err != nil {
+		if errors.Is(err, collections.ErrNotFound) {
+			return nil, types.ErrAgentNotFound.Wrapf("agent %s not found", msg.AgentAddress)
+		}
+		return nil, err
+	}
+	if agent.Principal != msg.Principal {
+		return nil, types.ErrUnauthorized.Wrap("only owning principal can sweep agent")
+	}
+
+	sdkCtx := sdk.UnwrapSDKContext(ctx)
+	expired := agent.ExpiresAtHeight > 0 && sdkCtx.BlockHeight() > agent.ExpiresAtHeight
+	if agent.Active && !expired {
+		return nil, types.ErrAgentStillActive.Wrapf("agent %s must be revoked or expired before sweeping", msg.AgentAddress)
+	}
+	if ms.k.bankKeeper == nil {
+		return nil, errors.New("kya bank keeper is not configured")
+	}
+
+	spendable := ms.k.bankKeeper.SpendableCoins(ctx, agentAddr)
+	var toSweep sdk.Coins
+	if msg.Denom != "" {
+		amt := spendable.AmountOf(msg.Denom)
+		if !amt.IsPositive() {
+			return nil, types.ErrNothingToSweep.Wrapf("agent %s has no spendable %s", msg.AgentAddress, msg.Denom)
+		}
+		toSweep = sdk.NewCoins(sdk.NewCoin(msg.Denom, amt))
+	} else {
+		if spendable.IsZero() {
+			return nil, types.ErrNothingToSweep.Wrapf("agent %s has no spendable balance", msg.AgentAddress)
+		}
+		toSweep = spendable
+	}
+
+	if err := ms.k.bankKeeper.SendCoins(types.WithSpendAlreadyAuthorized(ctx), agentAddr, principalAddr, toSweep); err != nil {
+		return nil, err
+	}
+
+	sdkCtx.EventManager().EmitEvent(
+		sdk.NewEvent(
+			"kya_sweep_agent",
+			sdk.NewAttribute("principal", msg.Principal),
+			sdk.NewAttribute("agent", msg.AgentAddress),
+			sdk.NewAttribute("swept", toSweep.String()),
+		),
+	)
+	return &types.MsgSweepAgentResponse{Swept: toSweep}, nil
 }

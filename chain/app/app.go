@@ -386,6 +386,8 @@ func NewZabraApp(
 	app.KYAKeeper = kyakeeper.NewKeeper(
 		appCodec,
 		runtime.NewKVStoreService(keys[kyatypes.StoreKey]),
+		app.AccountKeeper,
+		app.BankKeeper,
 	)
 	app.DisclosureKeeper = disclosurekeeper.NewKeeper(
 		appCodec,
