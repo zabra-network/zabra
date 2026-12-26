@@ -70,7 +70,11 @@ func (ms msgServer) Settle(ctx context.Context, msg *types.MsgSettle) (*types.Ms
 		}
 	}
 
-	netRecipient, fee, staker, treasury, burnSlice := params.ComputeFeeSplit(msg.AmountUzbr)
+	builderPayout, hasBuilder, err := ms.k.resolveBuilderPayout(ctx, msg.BuilderId)
+	if err != nil {
+		return nil, err
+	}
+	netRecipient, fee, builderFee, staker, treasury, burnSlice := params.ComputeFeeSplitWithBuilder(msg.AmountUzbr, hasBuilder)
 
 	bankCtx := ctx
 	if agentBacked {
@@ -87,17 +91,21 @@ func (ms msgServer) Settle(ctx context.Context, msg *types.MsgSettle) (*types.Ms
 		if err := ms.k.bankKeeper.SendCoinsFromAccountToModule(bankCtx, payerAddr, types.ModuleName, sdk.NewCoins(sdk.NewCoin(denom, fee))); err != nil {
 			return nil, err
 		}
-		burned, buyback, err = ms.k.routeFeeSplit(ctx, denom, params.FeeDenom, staker, treasury, burnSlice)
+		burned, buyback, err = ms.k.routeFeeSplit(ctx, denom, params.FeeDenom, builderPayout, builderFee, staker, treasury, burnSlice)
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, msg.Payer, msg.Recipient, msg.AmountUzbr, fee, staker, treasury, burned, buyback, msg.ReceiptHash, msg.DisclosureRecordId, agentBacked, msg.BuilderId)
+	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, msg.Payer, msg.Recipient, msg.AmountUzbr, fee, builderFee, staker, treasury, burned, buyback, msg.ReceiptHash, msg.DisclosureRecordId, agentBacked, msg.BuilderId)
 	if err != nil {
 		return nil, err
 	}
 
+	builderPayoutStr := ""
+	if hasBuilder {
+		builderPayoutStr = builderPayout.String()
+	}
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 	sdkCtx.EventManager().EmitEvent(
 		sdk.NewEvent(
@@ -112,6 +120,8 @@ func (ms msgServer) Settle(ctx context.Context, msg *types.MsgSettle) (*types.Ms
 			sdk.NewAttribute("buyback_routed", buyback.String()),
 			sdk.NewAttribute("agent_backed", fmt.Sprintf("%t", agentBacked)),
 			sdk.NewAttribute("builder_id", msg.BuilderId),
+			sdk.NewAttribute("builder_fee", builderFee.String()),
+			sdk.NewAttribute("builder_payout", builderPayoutStr),
 		),
 	)
 	return &types.MsgSettleResponse{ReceiptId: rec.Id, Receipt: rec}, nil
@@ -216,14 +226,18 @@ func (ms msgServer) ReleaseEscrow(ctx context.Context, msg *types.MsgReleaseEscr
 	if denom == "" {
 		denom = params.FeeDenom
 	}
-	netRecipient, fee, staker, treasury, burnSlice := params.ComputeFeeSplit(escrow.AmountUzbr)
+	builderPayout, hasBuilder, err := ms.k.resolveBuilderPayout(ctx, escrow.BuilderId)
+	if err != nil {
+		return nil, err
+	}
+	netRecipient, fee, builderFee, staker, treasury, burnSlice := params.ComputeFeeSplitWithBuilder(escrow.AmountUzbr, hasBuilder)
 
 	if netRecipient.IsPositive() {
 		if err := ms.k.bankKeeper.SendCoinsFromModuleToAccount(ctx, types.ModuleName, recipientAddr, sdk.NewCoins(sdk.NewCoin(denom, netRecipient))); err != nil {
 			return nil, err
 		}
 	}
-	burned, buyback, err := ms.k.routeFeeSplit(ctx, denom, params.FeeDenom, staker, treasury, burnSlice)
+	burned, buyback, err := ms.k.routeFeeSplit(ctx, denom, params.FeeDenom, builderPayout, builderFee, staker, treasury, burnSlice)
 	if err != nil {
 		return nil, err
 	}
@@ -232,9 +246,13 @@ func (ms msgServer) ReleaseEscrow(ctx context.Context, msg *types.MsgReleaseEscr
 	if err := ms.k.Escrows.Set(ctx, escrow.Id, escrow); err != nil {
 		return nil, err
 	}
-	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, escrow.Payer, escrow.Recipient, escrow.AmountUzbr, fee, staker, treasury, burned, buyback, escrow.ReceiptHash, escrow.DisclosureRecordId, false, escrow.BuilderId)
+	rec, err := ms.k.recordReceipt(ctx, denom, params.FeeDenom, escrow.Payer, escrow.Recipient, escrow.AmountUzbr, fee, builderFee, staker, treasury, burned, buyback, escrow.ReceiptHash, escrow.DisclosureRecordId, false, escrow.BuilderId)
 	if err != nil {
 		return nil, err
+	}
+	builderPayoutStr := ""
+	if hasBuilder {
+		builderPayoutStr = builderPayout.String()
 	}
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 	sdkCtx.EventManager().EmitEvent(
@@ -250,6 +268,8 @@ func (ms msgServer) ReleaseEscrow(ctx context.Context, msg *types.MsgReleaseEscr
 			sdk.NewAttribute("buyback_routed", buyback.String()),
 			sdk.NewAttribute("agent_backed", "false"),
 			sdk.NewAttribute("builder_id", escrow.BuilderId),
+			sdk.NewAttribute("builder_fee", builderFee.String()),
+			sdk.NewAttribute("builder_payout", builderPayoutStr),
 		),
 	)
 	return &types.MsgReleaseEscrowResponse{ReceiptId: rec.Id, Escrow: escrow}, nil
@@ -304,4 +324,105 @@ func (ms msgServer) UpdateParams(ctx context.Context, msg *types.MsgUpdateParams
 		return nil, err
 	}
 	return &types.MsgUpdateParamsResponse{}, nil
+}
+
+func (ms msgServer) RegisterBuilder(ctx context.Context, msg *types.MsgRegisterBuilder) (*types.MsgRegisterBuilderResponse, error) {
+	if _, err := sdk.AccAddressFromBech32(msg.Owner); err != nil {
+		return nil, err
+	}
+	if msg.BuilderId == "" {
+		return nil, types.ErrInvalidBuilderID.Wrap("builder_id cannot be empty")
+	}
+	if err := types.ValidateBuilderID(msg.BuilderId); err != nil {
+		return nil, err
+	}
+	if len(msg.MetadataUri) > types.MaxBuilderMetadataLen {
+		return nil, types.ErrInvalidBuilderID.Wrapf("metadata_uri length %d exceeds max %d", len(msg.MetadataUri), types.MaxBuilderMetadataLen)
+	}
+	payout := msg.PayoutAddress
+	if payout == "" {
+		payout = msg.Owner
+	} else if _, err := sdk.AccAddressFromBech32(payout); err != nil {
+		return nil, err
+	}
+	exists, err := ms.k.Builders.Has(ctx, msg.BuilderId)
+	if err != nil {
+		return nil, err
+	}
+	if exists {
+		return nil, types.ErrBuilderExists.Wrapf("builder_id %q is already registered", msg.BuilderId)
+	}
+	sdkCtx := sdk.UnwrapSDKContext(ctx)
+	b := types.Builder{
+		BuilderId:          msg.BuilderId,
+		Owner:              msg.Owner,
+		PayoutAddress:      payout,
+		MetadataUri:        msg.MetadataUri,
+		RegisteredAtHeight: sdkCtx.BlockHeight(),
+		Active:             true,
+	}
+	if err := ms.k.Builders.Set(ctx, msg.BuilderId, b); err != nil {
+		return nil, err
+	}
+	sdkCtx.EventManager().EmitEvent(
+		sdk.NewEvent(
+			"settlement_register_builder",
+			sdk.NewAttribute("builder_id", b.BuilderId),
+			sdk.NewAttribute("owner", b.Owner),
+			sdk.NewAttribute("payout_address", b.PayoutAddress),
+		),
+	)
+	return &types.MsgRegisterBuilderResponse{Builder: b}, nil
+}
+
+func (ms msgServer) UpdateBuilder(ctx context.Context, msg *types.MsgUpdateBuilder) (*types.MsgUpdateBuilderResponse, error) {
+	if msg.BuilderId == "" {
+		return nil, types.ErrInvalidBuilderID.Wrap("builder_id cannot be empty")
+	}
+	if err := types.ValidateBuilderID(msg.BuilderId); err != nil {
+		return nil, err
+	}
+	if len(msg.MetadataUri) > types.MaxBuilderMetadataLen {
+		return nil, types.ErrInvalidBuilderID.Wrapf("metadata_uri length %d exceeds max %d", len(msg.MetadataUri), types.MaxBuilderMetadataLen)
+	}
+	b, err := ms.k.Builders.Get(ctx, msg.BuilderId)
+	if err != nil {
+		if errors.Is(err, collections.ErrNotFound) {
+			return nil, types.ErrBuilderNotFound.Wrapf("builder_id %q not found", msg.BuilderId)
+		}
+		return nil, err
+	}
+	if msg.Owner != b.Owner {
+		return nil, types.ErrUnauthorized.Wrap("only builder owner can update registration")
+	}
+	if msg.NewOwner != "" {
+		if _, err := sdk.AccAddressFromBech32(msg.NewOwner); err != nil {
+			return nil, err
+		}
+		b.Owner = msg.NewOwner
+	}
+	if msg.PayoutAddress != "" {
+		if _, err := sdk.AccAddressFromBech32(msg.PayoutAddress); err != nil {
+			return nil, err
+		}
+		b.PayoutAddress = msg.PayoutAddress
+	}
+	if msg.MetadataUri != "" {
+		b.MetadataUri = msg.MetadataUri
+	}
+	b.Active = msg.Active
+	if err := ms.k.Builders.Set(ctx, b.BuilderId, b); err != nil {
+		return nil, err
+	}
+	sdkCtx := sdk.UnwrapSDKContext(ctx)
+	sdkCtx.EventManager().EmitEvent(
+		sdk.NewEvent(
+			"settlement_update_builder",
+			sdk.NewAttribute("builder_id", b.BuilderId),
+			sdk.NewAttribute("owner", b.Owner),
+			sdk.NewAttribute("payout_address", b.PayoutAddress),
+			sdk.NewAttribute("active", fmt.Sprintf("%t", b.Active)),
+		),
+	)
+	return &types.MsgUpdateBuilderResponse{Builder: b}, nil
 }

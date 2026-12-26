@@ -79,6 +79,7 @@ app["settlement"]["params"] = {
     "fee_denom": "uzbr",
     "base_fee_burn_bps": 5000,
     "allowed_denoms": ["uzbr", "uusdc"],
+    "builder_share_bps": 2000,
 }
 app["verifier"]["params"]["quorum_threshold"] = 2
 

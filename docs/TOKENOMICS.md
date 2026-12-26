@@ -35,8 +35,8 @@ Inspired by institutional burn-and-mint networks (e.g. Canton Featured App rewar
 
 | Layer | Funding Source | How It Works | Anti-Gaming Property |
 | :--- | :--- | :--- | :--- |
-| **Layer 1: Perpetual Builder Fee Share** *(post-audit on-chain activation)* | Carved directly from real `x/settlement` / `zabra-amm` protocol fees (e.g., `10%–15%` of the fee) | Builders tag transactions they originate with their `builder_id` and earn a share of real USD/`ZBR` fees paid | **Mathematically un-farmable** (rebate is strictly `< 100%` of fees paid) |
-| **Layer 2: Verified Activity `ZBR` Pool** *(5-year growth engine)* | `25%` genesis allocation (`250,000,000 ZBR`) split from the original `35%` Ecosystem bucket | Monthly/quarterly epochs score builders strictly on **real protocol fees generated** (`x/settlement` 0.5% fees, `zabra-amm` 0.05% protocol fees, and paid gas) weighted by **unique counterparty diversity** | Protected by zero weight on free transfers, epoch rollover caps, review ceilings, and multi-year vesting |
+| **Layer 1: Perpetual Payment Residuals** *(live on-chain in `x/settlement`)* | Carved directly from the `0.50%` `x/settlement` fee (`builder_share_bps = 2000` = `20%` of the fee = `10 bps` of GMV) | Registered builders (`MsgRegisterBuilder`) bind a `payout_address` to their `builder_id`; attributed settlements and escrow releases automatically pay `20%` builder / `40%` stakers / `24%` treasury / `16%` buyback-burn in real `uusdc`/`ZBR` (unattributed keep `50% / 30% / 20%`) | **Mathematically un-farmable** (rebate is strictly `< 100%` of fees paid) |
+| **Layer 2: Verified Activity `ZBR` Pool** *(5-year growth engine, non-convex)* | `25%` genesis allocation (`250,000,000 ZBR`) split from the original `35%` Ecosystem bucket | Monthly/quarterly epochs score builders **proportionally (non-convex)** on **real protocol fees generated** (`x/settlement` 0.5% fees, `zabra-amm` 0.05% protocol fees, and paid gas) weighted by **unique counterparty diversity** | Protected by zero weight on free transfers, epoch rollover caps, review ceilings, and multi-year vesting |
 
 #### Anti-Wash Scoring Rules
 1. **Fee-Bearing Activity Only:** Ordinary `x/bank` sends (`0%` fee) and free/spam transactions earn **zero** builder points.
@@ -51,8 +51,8 @@ Inspired by institutional burn-and-mint networks (e.g. Canton Featured App rewar
   - Claims **above** the ceiling trigger a **mandatory manual review** by Foundation / Governance (inspecting counterparty graph, KYA principal uniqueness, real product legitimacy, and absence of wash-loop self-dealing) before approval.
 - **Multi-Year Release & Vesting:** Approved redemptions release over a **multi-year / 6–12+ month vesting or auto-staked schedule** (e.g., `20%–25%` unlocked upon approval, remainder streamed linearly). Confirmed wash-trading or spoofing forfeits provisional points back to the pool.
 
-#### On-Chain Attribution (Live From Devnet)
-- `x/settlement`: Optional `builder_id` (`[a-z0-9._-]{1,64}`) on `MsgSettle` and `MsgCreateEscrow`, persisted on `Receipt` and `Escrow`, emitted on `settlement_settled` events, and aggregated per `(builder_id, denom)` via `Query/BuilderStats` and `Query/AllBuilderStats`.
+#### On-Chain Registry & Attribution (Live From Devnet)
+- `x/settlement`: `MsgRegisterBuilder` / `MsgUpdateBuilder` bind ownership & `payout_address` to a `builder_id` (`[a-z0-9._-]{1,64}`) for perpetual on-chain payment residuals (`builder_share_bps = 2000`, hard cap `3000`). Optional `builder_id` on `MsgSettle` and `MsgCreateEscrow` is persisted on `Receipt` and `Escrow`, emitted on `settlement_settled` events (with `builder_fee` & `builder_payout`), and aggregated per `(builder_id, denom)` via `Query/Builder`, `Query/AllBuilders`, `Query/BuilderStats`, and `Query/AllBuilderStats`.
 - `zabra-amm`: Optional `builder_id` on `ExecuteMsg::Swap`, emitted on swap events, and aggregated per `(builder_id, denom)` via `QueryMsg::BuilderStats` and `QueryMsg::AllBuilderStats`.
 
 ---
@@ -142,6 +142,7 @@ Every economic lever can be tuned cleanly via on-chain `x/gov` proposals (`MsgUp
 | `staker_share_bps` | `x/settlement` | `5000` (50%) | Sum of 3 = `10000` | Rewards active validators & delegators |
 | `treasury_share_bps` | `x/settlement` | `3000` (30%) | Sum of 3 = `10000` | Can taper toward `0`–`500` in Era 3 |
 | `burn_share_bps` | `x/settlement` | `2000` (20%) | Sum of 3 = `10000` | Can step up toward `4500`+ in Era 3 |
+| `builder_share_bps` | `x/settlement` | `2000` (20%) | `[0, 3000]` (max 30%) | Perpetual payment residual share (`10 bps` GMV default) for registered `builder_id`s |
 | `base_fee_burn_bps` | `x/settlement` | `5000` (50%) | `[0, 8000]` (max 80%) | EIP-1559-style burn; `0` cleanly disables |
 | `fee_denom` | `x/settlement` | `"uzbr"` | Non-empty string | Supports governance denom updates |
 | Inflation min/max/rate | `x/mint` | 7% target | Standard SDK bounds | Controls Era 1 → Era 3 taper to 1.0%–1.5% floor |

@@ -21,6 +21,16 @@ export interface SettlementParams {
   fee_denom: string;
   base_fee_burn_bps: number;
   allowed_denoms?: string[];
+  builder_share_bps?: number;
+}
+
+export interface SettlementBuilder {
+  builder_id: string;
+  owner: Bech32Address;
+  payout_address: Bech32Address;
+  metadata_uri: string;
+  registered_at_height: string;
+  active: boolean;
 }
 
 export interface DenomLimit {
@@ -106,6 +116,7 @@ export interface SettlementReceipt {
   denom?: string;
   buyback_routed?: UzbrAmount;
   builder_id?: string;
+  builder_fee?: UzbrAmount;
 }
 
 export interface SettlementBuilderStats {
@@ -114,6 +125,7 @@ export interface SettlementBuilderStats {
   total_volume: UzbrAmount;
   total_fees: UzbrAmount;
   total_receipts: string;
+  total_builder_fees?: UzbrAmount;
 }
 
 export interface SettlementStats {

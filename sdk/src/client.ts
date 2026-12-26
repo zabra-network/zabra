@@ -9,6 +9,7 @@ import type {
   DisclosureRecord,
   Principal,
   ZabraClientConfig,
+  SettlementBuilder,
   SettlementBuilderStats,
   SettlementDenomStats,
   SettlementParams,
@@ -100,6 +101,18 @@ export class ZabraClient {
   async getAllSettlementBuilderStats(): Promise<SettlementBuilderStats[]> {
     const data = await this.getJson<{ stats: SettlementBuilderStats[] }>("/zabra/settlement/v1/builder-stats");
     return data.stats ?? [];
+  }
+
+  async getSettlementBuilder(builderId: string): Promise<SettlementBuilder> {
+    const data = await this.getJson<{ builder: SettlementBuilder }>(
+      `/zabra/settlement/v1/builders/${encodeURIComponent(builderId)}`
+    );
+    return data.builder;
+  }
+
+  async getAllSettlementBuilders(): Promise<SettlementBuilder[]> {
+    const data = await this.getJson<{ builders: SettlementBuilder[] }>("/zabra/settlement/v1/builders");
+    return data.builders ?? [];
   }
 
   async getIssuedAsset(denom: string): Promise<IssuedAsset> {

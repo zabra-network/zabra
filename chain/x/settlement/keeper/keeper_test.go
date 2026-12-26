@@ -394,3 +394,141 @@ func TestSettlementBuilderAttributionAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, allRes.Stats, allRes2.Stats)
 }
+
+func TestSettlementPaymentResidualsAndBuilderRegistry(t *testing.T) {
+	storeKey := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx := testutil.DefaultContextWithDB(t, storeKey, storetypes.NewTransientStoreKey("t_residuals")).Ctx
+	ctx = ctx.WithBlockHeight(30)
+	reg := cdctypes.NewInterfaceRegistry()
+	types.RegisterInterfaces(reg)
+	cdc := codec.NewProtoCodec(reg)
+
+	bank := newMockBank()
+	payer := sdk.AccAddress([]byte("payer_residual_00001"))
+	merchant := sdk.AccAddress([]byte("merch_residual_00002"))
+	arbiter := sdk.AccAddress([]byte("arbit_residual_00003"))
+	owner := sdk.AccAddress([]byte("owner_residual_00004"))
+	payout := sdk.AccAddress([]byte("payout_residual_0005"))
+	newOwner := sdk.AccAddress([]byte("newown_residual_0006"))
+	newPayout := sdk.AccAddress([]byte("newpay_residual_0007"))
+	bank.add(payer.String(), "uusdc", math.NewInt(50_000_000))
+	bank.add(payer.String(), "uzbr", math.NewInt(50_000_000))
+
+	k := keeper.NewKeeper(cdc, runtime.NewKVStoreService(storeKey), "gov_authority", bank, nil, nil)
+	require.NoError(t, k.Params.Set(ctx, types.DefaultParams()))
+	ms := keeper.NewMsgServerImpl(k)
+	qs := keeper.NewQueryServerImpl(k)
+
+	// Register builder acme-pay with dedicated payout address.
+	regRes, err := ms.RegisterBuilder(ctx, &types.MsgRegisterBuilder{
+		Owner:         owner.String(),
+		BuilderId:     "acme-pay",
+		PayoutAddress: payout.String(),
+		MetadataUri:   "https://acme.example/app",
+	})
+	require.NoError(t, err)
+	require.True(t, regRes.Builder.Active)
+	require.Equal(t, payout.String(), regRes.Builder.PayoutAddress)
+
+	// Duplicate registration rejected.
+	_, err = ms.RegisterBuilder(ctx, &types.MsgRegisterBuilder{
+		Owner: owner.String(), BuilderId: "acme-pay",
+	})
+	require.ErrorIs(t, err, types.ErrBuilderExists)
+
+	// Unauthorized update rejected.
+	_, err = ms.UpdateBuilder(ctx, &types.MsgUpdateBuilder{
+		Owner: merchant.String(), BuilderId: "acme-pay", Active: false,
+	})
+	require.ErrorIs(t, err, types.ErrUnauthorized)
+
+	// Settle $10 (10,000,000 uusdc) with registered builder_id:
+	//   fee = 50,000 (0.50%), merchant = 9,950,000
+	//   builder = 10,000 (20% of fee = 10 bps GMV)
+	//   remaining = 40,000 -> stakers = 20,000, treasury = 12,000, buyback = 8,000, burned = 0
+	s1, err := ms.Settle(ctx, &types.MsgSettle{
+		Payer: payer.String(), Recipient: merchant.String(),
+		AmountUzbr: math.NewInt(10_000_000), Denom: "uusdc", BuilderId: "acme-pay",
+	})
+	require.NoError(t, err)
+	require.Equal(t, math.NewInt(10_000), s1.Receipt.BuilderFee)
+	require.Equal(t, math.NewInt(9_950_000), bank.bal(merchant.String(), "uusdc"))
+	require.Equal(t, math.NewInt(10_000), bank.bal(payout.String(), "uusdc"))
+	require.Equal(t, math.NewInt(20_000), bank.bal("mod:"+authtypes.FeeCollectorName, "uusdc"))
+	require.Equal(t, math.NewInt(12_000), bank.bal("mod:"+types.TreasuryModuleName, "uusdc"))
+	require.Equal(t, math.NewInt(8_000), bank.bal("mod:"+types.BuybackModuleName, "uusdc"))
+	require.True(t, bank.burnedAmt("uusdc").IsZero())
+
+	bsUsdc, err := k.GetBuilderStats(ctx, "acme-pay", "uusdc")
+	require.NoError(t, err)
+	require.Equal(t, math.NewInt(10_000), bsUsdc.TotalBuilderFees)
+
+	// Escrow release in uzbr routes builder residual + burns remaining burn slice.
+	ce, err := ms.CreateEscrow(ctx, &types.MsgCreateEscrow{
+		Payer: payer.String(), Recipient: merchant.String(), Arbiter: arbiter.String(),
+		AmountUzbr: math.NewInt(10_000_000), Denom: "uzbr", BuilderId: "acme-pay",
+	})
+	require.NoError(t, err)
+	rel, err := ms.ReleaseEscrow(ctx, &types.MsgReleaseEscrow{Sender: arbiter.String(), EscrowId: ce.EscrowId})
+	require.NoError(t, err)
+	rec, err := k.Receipts.Get(ctx, rel.ReceiptId)
+	require.NoError(t, err)
+	require.Equal(t, math.NewInt(10_000), rec.BuilderFee)
+	require.Equal(t, math.NewInt(10_000), bank.bal(payout.String(), "uzbr"))
+	require.Equal(t, math.NewInt(20_000), bank.bal("mod:"+authtypes.FeeCollectorName, "uzbr"))
+	require.Equal(t, math.NewInt(12_000), bank.bal("mod:"+types.TreasuryModuleName, "uzbr"))
+	require.Equal(t, math.NewInt(8_000), bank.burnedAmt("uzbr"))
+
+	// Deactivate builder -> settles route 0 to builder, full 50/30/20 split to protocol.
+	_, err = ms.UpdateBuilder(ctx, &types.MsgUpdateBuilder{
+		Owner: owner.String(), BuilderId: "acme-pay", Active: false,
+	})
+	require.NoError(t, err)
+	s2, err := ms.Settle(ctx, &types.MsgSettle{
+		Payer: payer.String(), Recipient: merchant.String(),
+		AmountUzbr: math.NewInt(10_000_000), Denom: "uusdc", BuilderId: "acme-pay",
+	})
+	require.NoError(t, err)
+	require.True(t, s2.Receipt.BuilderFee.IsZero())
+	require.Equal(t, math.NewInt(10_000), bank.bal(payout.String(), "uusdc"))
+	require.Equal(t, math.NewInt(45_000), bank.bal("mod:"+authtypes.FeeCollectorName, "uusdc"))
+	require.Equal(t, math.NewInt(27_000), bank.bal("mod:"+types.TreasuryModuleName, "uusdc"))
+	require.Equal(t, math.NewInt(18_000), bank.bal("mod:"+types.BuybackModuleName, "uusdc"))
+
+	// Transfer ownership, reactivate, and change payout address.
+	_, err = ms.UpdateBuilder(ctx, &types.MsgUpdateBuilder{
+		Owner: owner.String(), BuilderId: "acme-pay", NewOwner: newOwner.String(), PayoutAddress: newPayout.String(), Active: true,
+	})
+	require.NoError(t, err)
+	_, err = ms.UpdateBuilder(ctx, &types.MsgUpdateBuilder{
+		Owner: owner.String(), BuilderId: "acme-pay", Active: false,
+	})
+	require.ErrorIs(t, err, types.ErrUnauthorized)
+
+	_, err = ms.Settle(ctx, &types.MsgSettle{
+		Payer: payer.String(), Recipient: merchant.String(),
+		AmountUzbr: math.NewInt(10_000_000), Denom: "uusdc", BuilderId: "acme-pay",
+	})
+	require.NoError(t, err)
+	require.Equal(t, math.NewInt(10_000), bank.bal(newPayout.String(), "uusdc"))
+
+	// Query + ExportGenesis / InitGenesis round-trip.
+	qB, err := qs.Builder(ctx, &types.QueryBuilderRequest{BuilderId: "acme-pay"})
+	require.NoError(t, err)
+	require.Equal(t, newOwner.String(), qB.Builder.Owner)
+	allB, err := qs.AllBuilders(ctx, &types.QueryAllBuildersRequest{})
+	require.NoError(t, err)
+	require.Len(t, allB.Builders, 1)
+
+	exported, err := keeper.ExportGenesis(ctx, k)
+	require.NoError(t, err)
+	require.Len(t, exported.Builders, 1)
+	storeKey2 := storetypes.NewKVStoreKey(types.StoreKey)
+	ctx2 := testutil.DefaultContextWithDB(t, storeKey2, storetypes.NewTransientStoreKey("t_residuals2")).Ctx
+	k2 := keeper.NewKeeper(cdc, runtime.NewKVStoreService(storeKey2), "gov_authority", bank, nil, nil)
+	require.NoError(t, keeper.InitGenesis(ctx2, k2, *exported))
+	qs2 := keeper.NewQueryServerImpl(k2)
+	allB2, err := qs2.AllBuilders(ctx2, &types.QueryAllBuildersRequest{})
+	require.NoError(t, err)
+	require.Equal(t, allB.Builders, allB2.Builders)
+}
